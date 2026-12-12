@@ -102,6 +102,11 @@ impl Batch {
         inherited: &[Followed],
         allow_external: bool,
     ) -> io::Result<Option<Captured>> {
+        // macOS and Windows deliberately expose external directory links in an
+        // enumeration; their native tests pin that behaviour. Linux does not,
+        // so the parameter is unused there only.
+        #[cfg(any(target_os = "macos", windows))]
+        let _ = allow_external;
         for guard in inherited {
             guard.verify()?;
         }
@@ -135,10 +140,11 @@ impl Batch {
         if cfg!(windows) && internal.is_some() {
             return Ok(None);
         }
+        #[cfg(not(any(target_os = "macos", windows)))]
         if internal.is_none() && !allow_external && fingerprint.directory {
-            // Directory enumeration must not walk into a directory outside the
-            // granted root. File links stay listable; the user selects them
-            // explicitly and `resolve()` still bounds the final path.
+            // Linux directory enumeration must not walk into a directory
+            // outside the granted root. File links stay listable; the user
+            // selects them explicitly and `resolve()` still bounds the path.
             return Ok(None);
         }
         if let Some(destination) = internal {
