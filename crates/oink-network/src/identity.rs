@@ -18,9 +18,11 @@ impl std::fmt::Debug for Identity {
 impl Identity {
     /// 随机生成（测试用；正式使用 [`Identity::load_or_create`]）。
     pub fn generate() -> Self {
-        Self {
-            key: SigningKey::generate(&mut rand::rngs::OsRng),
-        }
+        use rand::RngCore;
+        let mut seed = [0u8; 32];
+        let mut rng = rand::rngs::OsRng;
+        rng.fill_bytes(&mut seed);
+        Self::from_seed(seed)
     }
 
     pub fn from_seed(seed: [u8; 32]) -> Self {

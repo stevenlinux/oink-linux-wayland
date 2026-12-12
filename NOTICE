@@ -126,6 +126,12 @@ Copyright (c) 2018 Josh Stone
 Full terms: licenses/texts/27995d58ad5c1145c1a8cd86244ce844886958a35eb2b78c6b772748669999ac.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+base16ct 1.0.0 (MIT)
+Copyright (c) 2014 Steve "Sc00bz" Thomas (steve at tobtu dot com)
+Copyright (c) 2022-2025 The RustCrypto Project Developers
+Full terms: licenses/texts/54fb6dfe99a6906f862aa40282f0e8e9d9d0f22d57d99ab8acbaf4c8ceaa70e0.txt
+Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
+
 base64 0.21.7 (MIT)
 Copyright (c) 2015 Alice Maz
 Full terms: licenses/texts/0dd882e53de11566d50f8e8e2d5a651bcf3fabee4987d70f306233cf39094ba7.txt
@@ -182,6 +188,11 @@ block-buffer 0.10.4 (MIT)
 Copyright (c) 2018-2019 The RustCrypto Project Developers
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 Full terms: licenses/texts/d5c22aa3118d240e877ad41c5d9fa232f9c77d757d4aac0c2f943afc0a95e0ef.txt
+
+block-buffer 0.12.2 (MIT)
+Copyright (c) 2018-2025 The RustCrypto Project Developers
+Full terms: licenses/texts/98181e7249d0c01737645ec982499ce99a0f07eb8f7d625b8840d799d10dbc01.txt
+Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 
 block2 0.6.2 (MIT)
 Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
@@ -315,6 +326,11 @@ colorchoice 1.0.5 (MIT)
 Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
 Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
 
+const-oid 0.10.3 (MIT)
+Copyright (c) 2020-2026 The RustCrypto Project Developers
+Full terms: licenses/texts/73b9dc2e79c7308998dd30296e073aefaefb944a68fb89aa412c23c0edcabcaa.txt
+Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
+
 const-oid 0.9.6 (MIT)
 Copyright (c) 2020-2022 The RustCrypto Project Developers
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
@@ -409,6 +425,11 @@ Copyright (c) 2021 RustCrypto Developers
 Full terms: licenses/texts/3521672491a3479422d5fe1aca6645dd2984090f85da6e5205abfb18fb7a6897.txt
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 
+crypto-common 0.2.2 (MIT)
+Copyright (c) 2021-2026 RustCrypto Developers
+Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
+Full terms: licenses/texts/d2e7ec5355c96eeade56b09187ceb48a6a30299da3ce7531a66d3d11405ab963.txt
+
 cssparser-macros 0.7.1 (MPL-2.0)
 Full terms: licenses/texts/fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85.txt
 
@@ -429,6 +450,12 @@ Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
 Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
 Full terms: licenses/texts/5a93d5831e1297ab10fe643e1a631e83be392896da14ee2951285a79012df69d.txt
 Full terms: licenses/texts/cca0bd3c4fcdba74145ef9d49c62337e2c9fbf9368288f11d0547f1b0273219f.txt
+
+curve25519-dalek 5.1.0 (BSD-3-Clause)
+Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
+Copyright (c) 2025-2026 The Beneficial AI Foundation. All rights reserved.
+Full terms: licenses/texts/9a4eec2812a40c48df5d728f1829c7ca081178ff4baad9ba2c5ff424bf656077.txt
 
 darling 0.21.3 (MIT)
 Copyright (c) 2017 Ted Driggs
@@ -464,6 +491,11 @@ Copyright (c) 2020-2023 The RustCrypto Project Developers
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 Full terms: licenses/texts/ad64fcb9589f162720f3cc5010ad76ca6ad3764e11861f9192c489df176bb71d.txt
 
+der 0.8.3 (MIT)
+Copyright (c) 2020-2026 The RustCrypto Project Developers
+Full terms: licenses/texts/73b9dc2e79c7308998dd30296e073aefaefb944a68fb89aa412c23c0edcabcaa.txt
+Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
+
 der_derive 0.7.3 (MIT)
 Copyright (c) 2020-2022 The RustCrypto Project Developers
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
@@ -487,6 +519,12 @@ digest 0.10.7 (MIT)
 Copyright (c) 2017 Artyom Pavlov
 Full terms: licenses/texts/9e0dfd2dd4173a530e238cb6adb37aa78c34c6bc7444e0e10c1ab5d8881f63ba.txt
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
+
+digest 0.11.3 (MIT)
+Copyright (c) 2017 Artyom Pavlov
+Copyright (c) 2017-2025 RustCrypto Developers
+Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
+Full terms: licenses/texts/af59cea35d7f5e2777a713b8d155d65efa2c339eb43f3c14e868c6ac8506edad.txt
 
 dirs-sys 0.5.0 (MIT)
 Copyright (c) 2018-2019 dirs-rs contributors
@@ -548,15 +586,15 @@ dyn-clone 1.0.20 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
-ed25519-dalek 2.2.0 (BSD-3-Clause)
+ed25519-dalek 3.0.0 (BSD-3-Clause)
 Copyright (c) 2017-2019 isis agora lovecruft. All rights reserved.
 Full terms: licenses/texts/7a313964a6e050794d2ad57f4863c11f6bbe055c0ae6ce2cf3b9fc45150bada3.txt
 
-ed25519 2.2.3 (MIT)
-Copyright (c) 2018-2023 RustCrypto Developers
+ed25519 3.0.0 (MIT)
+Copyright (c) 2018-2026 RustCrypto Developers
 Copyright 2018-2022 RustCrypto Developers
 Full terms: licenses/texts/78779d420019e6b4630376af8e86b6b335ee8a2f89ede6e0411e0469a326aaa4.txt
-Full terms: licenses/texts/b3470648aff02beb36d7a53240fc9260ed80ed93bd43bace6b67d7ef7336ee33.txt
+Full terms: licenses/texts/9aa4f92bfcde293ebeca9e2379fa18d1d61f000977da144c7b74c2986c9b6466.txt
 
 either 1.19.0 (MIT)
 Copyright (c) 2015
@@ -931,6 +969,11 @@ httparse 1.10.1 (MIT)
 Copyright (c) 2015-2025 Sean McArthur
 Full terms: licenses/texts/391a5396cec6230bfabd4ef4eb2350eb895bc5efce377a2218f5702ed020d3e3.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
+hybrid-array 0.4.16 (MIT)
+Copyright (c) 2022-2026 The RustCrypto Project Developers
+Full terms: licenses/texts/70c9d40f1f9545c3f133b8a67206e89da850f6468eed072281bb3701514114a9.txt
+Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 
 hyper-rustls 0.27.10 (MIT)
 Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
@@ -1461,9 +1504,9 @@ pe-unwind-info 0.6.1 (MIT)
 Copyright (c) 2023 Alex Franchuk <alex.franchuk@gmail.com>
 Full terms: licenses/texts/91a870c16b8223cc0135b4219c2f3ced14a8f2bd7110073a829b216b1cc5ac00.txt
 
-pem-rfc7468 0.7.0 (MIT)
-Copyright (c) 2021 The RustCrypto Project Developers
-Full terms: licenses/texts/90c503b61dee04e1449c323ec34c229dfb68d7adcb96c7e140ee55f70fce2d8e.txt
+pem-rfc7468 1.0.0 (MIT)
+Copyright (c) 2021-2025 The RustCrypto Project Developers
+Full terms: licenses/texts/4148e7b027fba018131f297b4fe27995386ba317018d6855e182fd0e86cd754f.txt
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 
 pem 3.0.6 (MIT)
@@ -1504,14 +1547,14 @@ pico-args 0.5.0 (MIT)
 Copyright (c) 2019 Yevhenii Reizner
 Full terms: licenses/texts/f71452d91682fdae0ca948b18cfed53a953d1237740dd80371c76a5c1c7bbe91.txt
 
-pin-project-lite 0.2.17 (MIT)
+pin-project-lite 0.2.19 (MIT)
 Full terms: licenses/texts/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 
-pkcs8 0.10.2 (MIT)
-Copyright (c) 2020-2023 The RustCrypto Project Developers
+pkcs8 0.11.0 (MIT)
+Copyright (c) 2020-2026 The RustCrypto Project Developers
+Full terms: licenses/texts/73b9dc2e79c7308998dd30296e073aefaefb944a68fb89aa412c23c0edcabcaa.txt
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
-Full terms: licenses/texts/ad64fcb9589f162720f3cc5010ad76ca6ad3764e11861f9192c489df176bb71d.txt
 
 pkg-config 0.3.34 (MIT)
 Copyright (c) 2014 Alex Crichton
@@ -1908,15 +1951,15 @@ serde-untagged 0.1.9 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
-serde 1.0.229 (MIT)
+serde 1.0.230 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
-serde_core 1.0.229 (MIT)
+serde_core 1.0.230 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
-serde_derive 1.0.229 (MIT)
+serde_derive 1.0.230 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
@@ -1959,6 +2002,11 @@ Copyright (c) 2015
 Full terms: licenses/texts/7576269ea71f767b99297934c0b2367532690f8c4badc695edf8e04ab6a1e545.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+serdect 0.4.3 (MIT)
+Copyright (c) 2022-2025 The RustCrypto Project Developers
+Full terms: licenses/texts/2ca9996043628ad4dea1408974e1d92d3932f6acf9db8ffb7faecbfa6d928997.txt
+Full terms: licenses/texts/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt
+
 serialize-to-javascript-impl 0.1.2 (MIT)
 Copyright (c) 2021 Chip Reed
 Full terms: licenses/texts/c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4.txt
@@ -1980,6 +2028,14 @@ Copyright (c) 2016 Artyom Pavlov
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 Full terms: licenses/texts/b4eb00df6e2a4d22518fcaa6a2b4646f249b3a3c9814509b22bd2091f1392ff1.txt
 
+sha2 0.11.3 (MIT)
+Copyright (c) 2006-2009 Graydon Hoare
+Copyright (c) 2009-2013 Mozilla Foundation
+Copyright (c) 2016 Artyom Pavlov
+Copyright (c) 2016-2026 The RustCrypto Project Developers
+Full terms: licenses/texts/831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25.txt
+Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
+
 sharded-slab 0.1.7 (MIT)
 Copyright (c) 2019 Eliza Weisman
 Full terms: licenses/texts/eafbfa606bc005ed7fd2f623d65af17ffe4ef7c017221ac14405bf4140771ea9.txt
@@ -1995,10 +2051,10 @@ Copyright (c) 2017 tokio-jsonrpc developers
 Full terms: licenses/texts/503558bfefe66ca15e4e3f7955b3cb0ec87fd52f29bf24b336af7bd00e946d5c.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
-signature 2.2.0 (MIT)
-Copyright (c) 2018-2023 RustCrypto Developers
+signature 3.0.0 (MIT)
+Copyright (c) 2018-2026 RustCrypto Developers
+Full terms: licenses/texts/9aa4f92bfcde293ebeca9e2379fa18d1d61f000977da144c7b74c2986c9b6466.txt
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
-Full terms: licenses/texts/b3470648aff02beb36d7a53240fc9260ed80ed93bd43bace6b67d7ef7336ee33.txt
 
 simd-adler32 0.3.10 (MIT)
 Full terms: licenses/texts/42a35170233e83e18856792e748de4c1ce4a63b2afce9a370c89ef3fe23f9f2d.txt
@@ -2068,6 +2124,11 @@ spki 0.7.3 (MIT)
 Copyright (c) 2021-2023 The RustCrypto Project Developers
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 Full terms: licenses/texts/c995204cc6bad2ed67dd41f7d89bb9f1a9d48e0edd745732b30640d7912089a4.txt
+
+spki 0.8.1 (MIT)
+Copyright (c) 2021-2026 The RustCrypto Project Developers
+Full terms: licenses/texts/57a4d75c1d095bb94754a478f3cd15e60ac66a5c5627d844be01a918eea5fe88.txt
+Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 
 stable_deref_trait 1.2.1 (MIT)
 Copyright (c) 2017 Robert Grosse
