@@ -54,7 +54,9 @@ pub struct Sample {
 static CAPTURE_COUNT: AtomicU64 = AtomicU64::new(0);
 static CAPTURE_MAX: AtomicU64 = AtomicU64::new(0);
 static CAPTURE_WAIT: AtomicU64 = AtomicU64::new(0);
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) struct CaptureTimer(Instant);
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 impl CaptureTimer {
     pub fn new() -> Self {
         Self(Instant::now())

@@ -842,6 +842,9 @@ impl AgentApi for RemoteApi {
     fn cancel_clipboard_files(&self) -> ApiResult<()> {
         self.call(Request::CancelClipboardFiles)
     }
+    fn send_files(&self, paths: Vec<String>) -> ApiResult<()> {
+        self.call(Request::SendFiles { paths })
+    }
     fn file_provider_status(&self) -> ApiResult<FileProviderStatus> {
         self.call(Request::FileProviderStatus)
     }

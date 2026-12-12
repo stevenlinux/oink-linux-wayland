@@ -66,6 +66,7 @@ pub fn enabled() -> bool {
 }
 
 pub fn system_state(button: MouseButton) -> SystemState {
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(unused_mut))]
     let mut state = SystemState {
         sampled_at_us: crate::native_lifecycle::timestamp(),
         ..Default::default()
@@ -229,6 +230,7 @@ pub(crate) fn tap_boundary(layer: Layer, available: bool, at_ns: u64) {
     };
     HISTORY.with(|h| h.borrow_mut()[index].boundary(available, at_ns));
 }
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn transition(event: Transition) {
     #[cfg(target_os = "macos")]
     {

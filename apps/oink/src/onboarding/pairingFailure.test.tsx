@@ -51,6 +51,8 @@ it.each((['before', 'after'] as const).flatMap(order => [true, false].map(receip
   await screen.findByText('Connect your other devices');
   await waitFor(() => expect(document.querySelector('.ob-main')?.hasAttribute('inert')).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: /Connect to Peer/ }));
+  // `connect` is async; wait until it has entered pairingApi.start.
+  await waitFor(() => expect(started).toBeTypeOf('function'));
   const fail = () => {
     agent.receive({ type: 'pairing_changed', data: { revision: '2', view: failed } });
     if (receipt) agent.receive({ type: 'pairing_failed', data: { event_id: '1', pair_id: 'pair', peer: failed.peer, problem: pairProblem(4) } });

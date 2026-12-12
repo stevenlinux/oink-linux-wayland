@@ -50,10 +50,7 @@ pub fn run() {
     let ui_lock = match oink_agent::instance::acquire_ui(&data_dir) {
         Ok(lock) => Some(lock),
         Err(error) => {
-            if error
-                .downcast_ref::<oink_agent::instance::AlreadyRunning>()
-                .is_some()
-            {
+            if error.downcast_ref::<oink_agent::instance::AlreadyRunning>().is_some() {
                 let api = RemoteApi::new(data_dir.clone());
                 let _ = api.show_window();
             } else {
@@ -129,50 +126,58 @@ pub fn run() {
             let (connected_tx, connected_rx) = std::sync::mpsc::channel();
             let follow_handle = app.handle().clone();
             let follow_remote = remote.clone();
-            std::thread::Builder::new()
-                .name("oink-events".into())
-                .spawn(move || {
-                    let data_dir = follow_remote.data_dir().to_path_buf();
-                    loop {
-                        let handle = follow_handle.clone();
-                        let tx = connected_tx.clone();
-                        let data_dir = data_dir.clone();
-                        let end = follow_remote.follow_events(move |_| {
-                            if let Ok(client) = oink_agent::ipc::Client::connect(&data_dir) {
-                                let _ = client.ui_ready();
-                            }
-                            let _ = tx.send(());
-                            tracing::info!("backend event stream attached");
-                            // A late first connection (or a reload after an
-                            // earlier missed window) starts from live state.
-                            for window in handle.webview_windows().values() {
-                                if let Err(error) = window.eval("window.location.reload()") {
-                                    tracing::warn!(%error, label = window.label(), "view reload after subscribe failed");
-                                }
-                            }
-                        });
-                        match end {
-                            // A lagging subscription is replaced; events in
-                            // between were lost, so subscribe and reload again.
-                            oink_agent::remote::EventsEnd::Lagged => continue,
-                            // A different build owns the endpoint, or the backend
-                            // is intentionally stopping: do not reconnect.
-                            oink_agent::remote::EventsEnd::BuildMismatch
-                            | oink_agent::remote::EventsEnd::Stopping
-                            | oink_agent::remote::EventsEnd::Cancelled => break,
-                            // The backend may still be assembling. Retry until it
-                            // accepts the subscription (macOS waits via its broker;
-                            // the Linux shell starts the backend itself).
-                            oink_agent::remote::EventsEnd::Lost(_) => {
-                                std::thread::sleep(Duration::from_millis(250));
+            std::thread::Builder::new().name("oink-events".into()).spawn(move || {
+                let data_dir = follow_remote.data_dir().to_path_buf();
+                loop {
+                    let handle = follow_handle.clone();
+                    let tx = connected_tx.clone();
+                    let data_dir = data_dir.clone();
+                    let end = follow_remote.follow_events(move |_| {
+                        if let Ok(client) = oink_agent::ipc::Client::connect(&data_dir) {
+                            let _ = client.ui_ready();
+                        }
+                        let _ = tx.send(());
+                        tracing::info!("backend event stream attached");
+                        // A late first connection (or a reload after an
+                        // earlier missed window) starts from live state.
+                        for window in handle.webview_windows().values() {
+                            if let Err(error) = window.eval("window.location.reload()") {
+                                tracing::warn!(%error, label = window.label(), "view reload after subscribe failed");
                             }
                         }
+                    });
+                    match end {
+                        // A lagging subscription is replaced; events in
+                        // between were lost, so subscribe and reload again.
+                        oink_agent::remote::EventsEnd::Lagged => continue,
+                        // A different build owns the endpoint, or the backend
+                        // is intentionally stopping: do not reconnect.
+                        oink_agent::remote::EventsEnd::BuildMismatch
+                        | oink_agent::remote::EventsEnd::Stopping
+                        | oink_agent::remote::EventsEnd::Cancelled => break,
+                        // The backend may still be assembling. Retry until it
+                        // accepts the subscription (macOS waits via its broker;
+                        // the Linux shell starts the backend itself).
+                        oink_agent::remote::EventsEnd::Lost(_) => {
+                            std::thread::sleep(Duration::from_millis(250));
+                        }
                     }
-                })?;
+                }
+            })?;
             // Let the subscription attach before the WebView starts its initial
             // reads, so changes during load are already queued as events.
             let _ = connected_rx.recv_timeout(Duration::from_secs(5));
-            open_view(&app.handle().clone(), "main")?;
+            // A login-item launch (`--background`) keeps sharing alive in the
+            // tray without opening the window. `--drop` opens the file
+            // transfer window directly (also reaches the tray's menu item).
+            if std::env::args().any(|arg| arg == "--drop") {
+                tracing::info!("opening the file transfer window from --drop");
+                open_view(&app.handle().clone(), "drop")?;
+            } else if oink_autostart::launched_at_login() {
+                tracing::info!("started in the background by the login entry");
+            } else {
+                open_view(&app.handle().clone(), "main")?;
+            }
             match install_tray(app) {
                 Ok(tray) => {
                     *app.state::<BackendState>()
@@ -256,6 +261,7 @@ fn open_view(app: &AppHandle, view: &str) -> tauri::Result<()> {
     let (label, width, height) = match view {
         "about" => ("about", 760.0, 620.0),
         "panel" => ("panel", 400.0, 640.0),
+        "drop" => ("drop", 420.0, 300.0),
         _ => ("main", 1100.0, 760.0),
     };
     if let Some(window) = app.get_webview_window(label) {
@@ -264,13 +270,118 @@ fn open_view(app: &AppHandle, view: &str) -> tauri::Result<()> {
         return Ok(());
     }
     let url = format!("index.html?view={view}");
-    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
+    let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title("Oink")
         .inner_size(width, height)
-        .min_inner_size(640.0, 480.0)
         .visible(true);
-    builder.build()?;
+    builder = if view == "drop" {
+        // 文件传送区要能一直浮在其它窗口上面，方便随手把文件拖进来。
+        builder
+            .title("发送文件到其它电脑")
+            .min_inner_size(320.0, 220.0)
+            .always_on_top(true)
+    } else {
+        builder.min_inner_size(640.0, 480.0)
+    };
+    let window = builder.build()?;
+    if view == "drop" {
+        install_drop_receiver(&window, app);
+    }
+    tracing::info!(view, "opened view");
     Ok(())
+}
+
+/// 文件传送区：在 GTK 层接收拖放。
+///
+/// wry 0.57 的 `connect_drag_drop` 只在 `Leaving` 状态才发出 `Drop` 事件，
+/// 而 GTK 的正常顺序是 `drag-drop` 先于 `drag-leave`，所以在窗口内放下文件
+/// 时前端永远收不到 drop。这里自己连接信号：`drag-data-received` 保存
+/// `text/uri-list` 解析出的路径，`drag-drop` 时通过后端 API 把它们发布成
+/// 剪贴板，再 `emit` 结果给前端。
+fn install_drop_receiver(window: &tauri::WebviewWindow, app: &AppHandle) {
+    use gtk::prelude::*;
+    use std::{cell::RefCell, rc::Rc};
+    use tauri::Manager;
+
+    let Ok(gtk_window) = window.gtk_window() else {
+        tracing::warn!("no GTK window for the file transfer view");
+        return;
+    };
+    let Some(webview) = find_webview(gtk_window.upcast_ref::<gtk::Widget>()) else {
+        tracing::warn!("could not locate the GTK webview for file transfer");
+        return;
+    };
+    let pending: Rc<RefCell<Vec<std::path::PathBuf>>> = Rc::new(RefCell::new(Vec::new()));
+    let store = pending.clone();
+    webview.connect_drag_data_received(move |_, _, _, _, data, info, _| {
+        if info == 2 {
+            let paths = data
+                .uris()
+                .iter()
+                .filter_map(|uri| gtk::glib::filename_from_uri(uri).ok().map(|(path, _)| path))
+                .collect();
+            *store.borrow_mut() = paths;
+        }
+    });
+    let take = pending;
+    let remote = app.state::<BackendState>().remote.clone();
+    let handle = window.clone();
+    // A cancelled drag leaves its file list behind; only the drag that still
+    // offers text/uri-list may publish it. (Clearing on drag-leave would lose
+    // the list when the pointer briefly leaves the window and comes back.)
+    let uri_target = gtk::gdk::Atom::intern("text/uri-list");
+    webview.connect_drag_drop(move |_, context, _, _, time| {
+        let targets = context.list_targets();
+        if !targets.is_empty() && !targets.contains(&uri_target) {
+            return false;
+        }
+        let paths = std::mem::take(&mut *take.borrow_mut());
+        if paths.is_empty() {
+            return false;
+        }
+        context.drop_finish(true, time);
+        let remote = remote.clone();
+        let handle = handle.clone();
+        std::thread::spawn(move || {
+            let count = paths.len();
+            let paths: Vec<String> = paths.iter().map(|path| path.to_string_lossy().into_owned()).collect();
+            let reply = match remote.send_files(paths) {
+                Ok(()) => FilesDropped {
+                    ok: true,
+                    count,
+                    message: None,
+                },
+                Err(error) => FilesDropped {
+                    ok: false,
+                    count,
+                    message: Some(format!("{error:?}")),
+                },
+            };
+            let _ = handle.emit("oink-files-dropped", reply);
+        });
+        true
+    });
+}
+
+#[derive(Clone, serde::Serialize)]
+struct FilesDropped {
+    ok: bool,
+    count: usize,
+    message: Option<String>,
+}
+
+fn find_webview(widget: &gtk::Widget) -> Option<webkit2gtk::WebView> {
+    use gtk::prelude::*;
+    if let Some(view) = widget.downcast_ref::<webkit2gtk::WebView>() {
+        return Some(view.clone());
+    }
+    let container = widget.downcast_ref::<gtk::Container>()?;
+    for child in container.children() {
+        if let Some(view) = find_webview(&child) {
+            return Some(view);
+        }
+    }
+    None
 }
 
 /// Brings the main window back from the tray or a second launch.
@@ -288,15 +399,12 @@ fn show_main(app: &AppHandle) {
 /// the menu on most Linux hosts; the menu's first item shows the window.
 fn install_tray(app: &tauri::App) -> tauri::Result<TrayIcon> {
     let show = MenuItem::with_id(app, "show", "显示 Oink", true, None::<&str>)?;
+    let send = MenuItem::with_id(app, "send", "文件传送区…", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "退出 Oink", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &quit_item])?;
-    let icon = app
-        .default_window_icon()
-        .cloned()
-        .unwrap_or_else(|| {
-            tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))
-                .expect("embedded tray icon decodes")
-        });
+    let menu = Menu::with_items(app, &[&show, &send, &quit_item])?;
+    let icon = app.default_window_icon().cloned().unwrap_or_else(|| {
+        tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png")).expect("embedded tray icon decodes")
+    });
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .tooltip("Oink")
@@ -304,6 +412,11 @@ fn install_tray(app: &tauri::App) -> tauri::Result<TrayIcon> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
+            "send" => {
+                if let Err(error) = open_view(app, "drop") {
+                    tracing::warn!(%error, "could not open the file transfer window");
+                }
+            }
             "quit" => quit(app),
             _ => {}
         })
@@ -487,13 +600,14 @@ fn read_attribution(app: AppHandle, path: String) -> Result<String, String> {
         path.as_str(),
         "third-party-licenses.json" | "THIRD_PARTY_LICENSES.md" | "NOTICE" | "LICENSE" | "LICENSE-ADDITIONAL-TERMS.md"
     ) || (path.starts_with("licenses/texts/") && path.ends_with(".txt"));
-    if !allowed || Path::new(&path).components().any(|part| !matches!(part, std::path::Component::Normal(_))) {
+    if !allowed
+        || Path::new(&path)
+            .components()
+            .any(|part| !matches!(part, std::path::Component::Normal(_)))
+    {
         return Err("invalid attribution path".into());
     }
-    let root = app
-        .path()
-        .resource_dir()
-        .map_err(|error| error.to_string())?;
+    let root = app.path().resource_dir().map_err(|error| error.to_string())?;
     std::fs::read_to_string(root.join(path)).map_err(|error| error.to_string())
 }
 
@@ -509,12 +623,7 @@ fn open_diagnostics_folder() -> Result<(), String> {
 
 #[tauri::command]
 fn shell_set_status_icon(state: State<'_, BackendState>, visible: bool) -> Result<(), String> {
-    if let Some(tray) = state
-        .tray
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .as_ref()
-    {
+    if let Some(tray) = state.tray.lock().unwrap_or_else(|error| error.into_inner()).as_ref() {
         tray.set_visible(visible).map_err(|error| error.to_string())?;
     }
     Ok(())

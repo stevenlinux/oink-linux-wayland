@@ -486,15 +486,23 @@ fn open_for_inventory(
     target: ClipPlatform,
     hover: bool,
 ) -> io::Result<FileReader> {
-    let rep = inventory
-        .wanted(target)
-        .find(|r| r.id == id)
-        .ok_or_else(|| unavailable(Unavailable::Unsupported))?;
+    let rep = match inventory.wanted(target).find(|r| r.id == id) {
+        Some(rep) => rep,
+        // An unknown target has no native contract at all; the portable
+        // contract applies, so any decoded representation qualifies.
+        None if target == ClipPlatform::Unknown => inventory
+            .items
+            .iter()
+            .flat_map(|item| item.representations.iter())
+            .find(|rep| rep.id == id && rep.standard.is_some())
+            .ok_or_else(|| unavailable(Unavailable::Unsupported))?,
+        None => return Err(unavailable(Unavailable::Unsupported)),
+    };
     // A DIB/TIFF and an existing PNG on the same item describe the same image.
     // Prefer lossless native PNG only for the portable contract, retaining raw
     // same-platform order and identity guards. Invalid PNG can fall back; source
     // expiry or a timed-out native callback cannot restart through a sibling.
-    if target != inventory.platform
+    if (target != inventory.platform || target == ClipPlatform::Unknown)
         && rep.standard == Some(crate::model::StandardFormat::Png)
         && !native_png(&rep.format)
         && let Some(item) = inventory
@@ -535,7 +543,7 @@ fn open_for_inventory(
         _ => return Err(unavailable(Unavailable::NoSuchItem)),
     };
     reader = guarded(reader, guard.clone())?;
-    if target == inventory.platform {
+    if target == inventory.platform && target != ClipPlatform::Unknown {
         return Ok(reader);
     }
     if rep.standard == Some(crate::model::StandardFormat::Url) {

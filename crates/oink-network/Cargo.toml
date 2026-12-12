@@ -50,6 +50,10 @@ mdns-sd = "0.21"
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 
+# Manual address probes read the ICMP error queue on Linux for fast failure.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 oink-network = { path = ".", features = ["test-support"] }
 oink-foundation = { workspace = true, features = ["test-storage-retries"] }

@@ -1,6 +1,11 @@
 //! System-output capture, playback and claim-bound exit volume controls.
 //! Capture never changes endpoint volume or default devices; source mute uses a
 //! durable restoration journal. Explicit exit controls target one exact output.
+
+// volume.rs keeps a historical test module before its endpoint helpers; moving
+// hundreds of lines would obscure the platform code. Only test builds see it.
+#![cfg_attr(test, allow(clippy::items_after_test_module))]
+
 mod capture_permission;
 pub mod claims;
 #[cfg(any(target_os = "macos", test))]
@@ -31,6 +36,8 @@ mod macos;
 mod macos_mute;
 #[cfg(target_os = "macos")]
 pub use macos_mute::recover;
+#[cfg(target_os = "linux")]
+pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos_devices;
 #[cfg(target_os = "macos")]
@@ -51,6 +58,8 @@ mod windows;
 mod windows_playback;
 #[cfg(windows)]
 pub(crate) mod windows_timer;
+#[cfg(target_os = "linux")]
+pub use linux::Capture;
 #[cfg(target_os = "macos")]
 pub use macos::{Capture, MacCaptureOptions};
 #[cfg(windows)]
@@ -257,14 +266,16 @@ pub fn capture_capability() -> &'static str {
         "core_audio_tap_14_2"
     } else if cfg!(windows) {
         "wasapi_endpoint_loopback_journaled_mute_driver_dependent"
+    } else if cfg!(target_os = "linux") {
+        "pipewire_pulse_monitor_journaled_mute"
     } else {
         "unsupported"
     }
 }
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 #[derive(Debug)]
 pub struct Capture;
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 impl Capture {
     pub fn info(&self) -> CaptureInfo {
         CaptureInfo::default()

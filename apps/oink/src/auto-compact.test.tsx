@@ -75,7 +75,7 @@ it('sits at the end of the toolbar after undo and redo, defaults on and persists
   const tools = screen.getByRole('toolbar', { name: 'Arrangement actions' });
   const names = Array.from(tools.querySelectorAll('button'), b => b.getAttribute('aria-label') ?? b.textContent);
   // The current layout profile's menu and + lead the toolbar.
-  expect(names).toEqual(['Current layout: Default layout', 'New layout', 'Undo', 'Redo', 'Auto-compact']);
+  expect(names).toEqual(['Current layout: Default layout', 'New layout', 'Undo', 'Redo', 'Auto-compact', 'Refresh layout']);
   expect(toggle().getAttribute('aria-pressed')).toBe('true');
   expect(localStorage.getItem('oink:prefs')).toBeNull();
   fireEvent.click(toggle());

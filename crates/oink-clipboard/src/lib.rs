@@ -121,6 +121,8 @@ pub mod dnd;
 pub mod formats;
 #[cfg(not(any(target_os = "macos", windows)))]
 mod linux;
+#[cfg(not(any(target_os = "macos", windows)))]
+pub use linux::publish_files;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -181,6 +183,7 @@ impl NativeSpec {
     pub(crate) fn prepare_promises(&mut self) -> std::io::Result<()> {
         self.prepare_promises_while(&|| true)
     }
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub(crate) fn prepare_promises_while(&mut self, current: &dyn Fn() -> bool) -> std::io::Result<()> {
         if !self.inventory.items.iter().any(|item| {
             item.file.is_none()

@@ -41,6 +41,10 @@ tauri = { version = "~2.12.4", features = ["tray-icon", "image-png"] }
 
 [target.'cfg(not(any(target_os = "macos", windows)))'.dependencies]
 tauri = { version = "~2.12.4", features = ["image-png", "tray-icon"] }
+# 文件传送区：wry 的 GTK drop 事件只在离开状态发出，窗口内 drop 会被吞掉，
+# 所以在 GTK 层直接接信号。版本必须与 tauri/wry 内部使用的实例一致。
+gtk = "0.18"
+webkit2gtk = { version = "=2.0.2", features = ["v2_38"] }
 
 [target.'cfg(any(target_os = "macos", windows))'.build-dependencies]
 tauri-build = { version = "~2.7.3", features = [] }

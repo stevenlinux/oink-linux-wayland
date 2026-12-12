@@ -193,6 +193,7 @@ static SOURCE_OBSERVER: std::sync::OnceLock<fn(SourceTiming)> = std::sync::OnceL
 pub fn set_source_observer(observer: fn(SourceTiming)) {
     let _ = SOURCE_OBSERVER.set(observer);
 }
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub(crate) fn source_timing(timing: SourceTiming) {
     if let Some(observer) = SOURCE_OBSERVER.get() {
         observer(timing);
@@ -239,6 +240,7 @@ impl std::fmt::Debug for SourceHoldInput {
 /// Numeric once-per-native-Begin summary, including early failures. No native
 /// window handle, application identity or per-motion record is exported.
 #[derive(Default)]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub(crate) struct SourceStartTrace {
     pub offset: Option<Point>,
     pub received: bool,

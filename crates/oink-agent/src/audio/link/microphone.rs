@@ -1,4 +1,12 @@
 //! Microphone ownership is serialized by the existing audio control worker.
+
+// Native microphone capture/plugin forwarding exists on macOS and Windows only;
+// the Linux build keeps the ownership/state machine but never enters it.
+#![cfg_attr(
+    target_os = "linux",
+    allow(dead_code, unused_variables, unused_mut, clippy::needless_return)
+)]
+
 use super::*;
 use dto::{ControlFailure as Failure, LocalOption};
 

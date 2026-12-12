@@ -37,6 +37,13 @@ impl Provider for Raw {
     }
 }
 #[test]
+// The negotiation fixture advertises a native namespace (UTI/CF_*). Linux
+// builds advertise none, so the strict native contract this test exercises
+// can only be validated on the native platforms.
+#[cfg_attr(
+    not(any(target_os = "macos", windows)),
+    ignore = "native reconstruction contracts only exist on macOS/Windows builds"
+)]
 fn native_representation_uses_authorized_bounded_tcp_operation_and_verified_local_reader() {
     crate::test_watchdog::run(
         module_path!(),

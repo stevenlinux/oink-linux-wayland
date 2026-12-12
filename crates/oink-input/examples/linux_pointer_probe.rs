@@ -11,8 +11,8 @@
 #[cfg(not(any(target_os = "macos", windows)))]
 fn main() -> std::io::Result<()> {
     use evdev::{
-        AbsInfo, AbsoluteAxisCode, AttributeSet, EventType, InputEvent, KeyCode, RelativeAxisCode,
-        SynchronizationCode, UinputAbsSetup,
+        AbsInfo, AbsoluteAxisCode, AttributeSet, EventType, InputEvent, KeyCode, RelativeAxisCode, SynchronizationCode,
+        UinputAbsSetup,
     };
     use std::time::Duration;
 
@@ -22,7 +22,7 @@ fn main() -> std::io::Result<()> {
     let mut wheel = AttributeSet::<RelativeAxisCode>::new();
     wheel.insert(RelativeAxisCode::REL_WHEEL);
 
-    let mut absolute = evdev::uinput::VirtualDeviceBuilder::new()?
+    let mut absolute = evdev::uinput::VirtualDevice::builder()?
         .name("Oink Probe Absolute")
         .input_id(evdev::InputId::new(evdev::BusType::BUS_USB, 0x1209, 0x0101, 1))
         .with_keys(&keys)?
@@ -40,7 +40,7 @@ fn main() -> std::io::Result<()> {
     let mut rel_axes = AttributeSet::<RelativeAxisCode>::new();
     rel_axes.insert(RelativeAxisCode::REL_X);
     rel_axes.insert(RelativeAxisCode::REL_Y);
-    let mut relative = evdev::uinput::VirtualDeviceBuilder::new()?
+    let mut relative = evdev::uinput::VirtualDevice::builder()?
         .name("Oink Probe Relative")
         .input_id(evdev::InputId::new(evdev::BusType::BUS_USB, 0x1209, 0x0102, 1))
         .with_keys(&keys)?
@@ -54,11 +54,7 @@ fn main() -> std::io::Result<()> {
     absolute.emit(&[
         InputEvent::new(EventType::ABSOLUTE.0, AbsoluteAxisCode::ABS_X.0, 10_000),
         InputEvent::new(EventType::ABSOLUTE.0, AbsoluteAxisCode::ABS_Y.0, 20_000),
-        InputEvent::new(
-            EventType::SYNCHRONIZATION.0,
-            SynchronizationCode::SYN_REPORT.0,
-            0,
-        ),
+        InputEvent::new(EventType::SYNCHRONIZATION.0, SynchronizationCode::SYN_REPORT.0, 0),
     ])?;
     std::thread::sleep(Duration::from_secs(2));
 
@@ -66,11 +62,7 @@ fn main() -> std::io::Result<()> {
     relative.emit(&[
         InputEvent::new(EventType::RELATIVE.0, RelativeAxisCode::REL_X.0, 300),
         InputEvent::new(EventType::RELATIVE.0, RelativeAxisCode::REL_Y.0, 150),
-        InputEvent::new(
-            EventType::SYNCHRONIZATION.0,
-            SynchronizationCode::SYN_REPORT.0,
-            0,
-        ),
+        InputEvent::new(EventType::SYNCHRONIZATION.0, SynchronizationCode::SYN_REPORT.0, 0),
     ])?;
     std::thread::sleep(Duration::from_secs(2));
     println!("PROBE_DONE");

@@ -800,3 +800,12 @@ body:has(.oink-app:is([data-view="main"], [data-view="panel"])) { background: tr
 .boot:is([data-tone="missing"],[data-tone="exited"]) .ok-empty__media { background: var(--ok-danger-soft); color: var(--ok-danger-text); }
 .boot:is([data-tone="rdp"],[data-tone="session"]) .ok-empty__media { background: var(--ok-info-soft); color: var(--ok-info-text); }
 .boot[data-tone="waiting"] .ok-empty__media { background: var(--ok-accent-soft); color: var(--ok-accent); }
+
+/* 文件传送区（view=drop）：用户把文件拖进这个独立窗口，Oink 把它发布成剪贴板。 */
+.transfer-drop { height: 100vh; padding: 14px; box-sizing: border-box; }
+.transfer-drop__area { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; padding: 18px; text-align: center; border: 2px dashed var(--ok-border, #b0b0b0); border-radius: calc(14px * var(--ok-rk)); corner-shape: var(--ok-corner); --ok-shape: var(--ok-corner); background: var(--ok-surface, transparent); }
+.transfer-drop__area strong { font-size: 18px; }
+.transfer-drop__area span { max-width: 30em; font-size: 13px; color: var(--ok-text-secondary, #666); }
+.transfer-drop--over .transfer-drop__area { border-color: var(--ok-accent, #3daee9); background: var(--ok-accent-soft, rgba(61,174,233,.12)); }
+.transfer-drop--sent .transfer-drop__area { border-color: var(--ok-success, #2ecc71); }
+.transfer-drop--error .transfer-drop__area { border-color: var(--ok-danger, #e74c3c); background: var(--ok-danger-soft, rgba(231,76,60,.12)); }

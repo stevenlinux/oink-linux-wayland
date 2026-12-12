@@ -13,8 +13,7 @@ fn main() -> std::io::Result<()> {
     use std::time::Duration;
 
     use evdev::{
-        AttributeSet, EventType, InputEvent, KeyCode, RelativeAxisCode, SynchronizationCode,
-        uinput::VirtualDeviceBuilder,
+        AttributeSet, EventType, InputEvent, KeyCode, RelativeAxisCode, SynchronizationCode, uinput::VirtualDevice,
     };
 
     let mut keys = AttributeSet::<KeyCode>::new();
@@ -22,7 +21,7 @@ fn main() -> std::io::Result<()> {
     let mut axes = AttributeSet::<RelativeAxisCode>::new();
     axes.insert(RelativeAxisCode::REL_X);
     axes.insert(RelativeAxisCode::REL_Y);
-    let mut device = VirtualDeviceBuilder::new()?
+    let mut device = VirtualDevice::builder()?
         .name("Oink Probe Mouse")
         .input_id(evdev::InputId::new(evdev::BusType::BUS_USB, 0x1209, 0x0103, 1))
         .with_keys(&keys)?
@@ -32,11 +31,7 @@ fn main() -> std::io::Result<()> {
     std::thread::sleep(Duration::from_secs(6));
     device.emit(&[
         InputEvent::new(EventType::RELATIVE.0, RelativeAxisCode::REL_X.0, 200),
-        InputEvent::new(
-            EventType::SYNCHRONIZATION.0,
-            SynchronizationCode::SYN_REPORT.0,
-            0,
-        ),
+        InputEvent::new(EventType::SYNCHRONIZATION.0, SynchronizationCode::SYN_REPORT.0, 0),
     ])?;
     println!("PROBE_SENT");
     std::thread::sleep(Duration::from_secs(1));

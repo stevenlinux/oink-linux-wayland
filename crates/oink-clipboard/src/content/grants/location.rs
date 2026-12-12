@@ -71,6 +71,8 @@ impl Location {
         Ok(location)
     }
     fn matches(&self, path: &Path, current: &local::Fingerprint) -> io::Result<bool> {
+        // Linux has no volume identity to compare; path is used on mac/win.
+        let _ = path;
         if current.identity[1] != self.fingerprint.identity[1]
             || current.created != self.fingerprint.created
             || current.directory != self.fingerprint.directory
@@ -125,6 +127,10 @@ impl Location {
                 if current.directory != self.fingerprint.directory {
                     return Err(unavailable(Unavailable::Unsupported));
                 }
+                // Linux has no bookmark/file-id authority: `linux_identity_hint`
+                // already searched the original directory for the recorded
+                // inode. Reaching this arm means it no longer exists there, so
+                // this is the atomic-save case (a new file at the same path).
                 #[cfg(target_os = "macos")]
                 if mac::volume_uuid(&self.original)? != self.native.volume_uuid {
                     return Err(unavailable(Unavailable::Permission));
@@ -144,12 +150,38 @@ impl Location {
         #[cfg(windows)]
         let path = windows::resolve(&self.volume, self.fingerprint.identity[1])?;
         #[cfg(not(any(target_os = "macos", windows)))]
-        let path = self.path.clone();
+        let path = self.linux_identity_hint()?;
         let current = local::inspect(&path)?;
         if !self.matches(&path, &current)? {
             return Err(unavailable(Unavailable::NoSuchItem));
         }
         path.canonicalize()
+    }
+    /// Linux has no file-id bookmark. A same-directory rename keeps the
+    /// recorded inode alive under another name, so search the original
+    /// directory for it before reporting the item gone. A replaced path is
+    /// never returned: only an exact identity/creation-time match qualifies.
+    #[cfg(not(any(target_os = "macos", windows)))]
+    fn linux_identity_hint(&self) -> io::Result<PathBuf> {
+        const MAX_SCAN: usize = 8192;
+        let parent = self.path.parent().ok_or_else(|| unavailable(Unavailable::NoSuchItem))?;
+        let mut scanned = 0usize;
+        for entry in fs::read_dir(parent)? {
+            let entry = entry?;
+            scanned += 1;
+            if scanned > MAX_SCAN {
+                break;
+            }
+            let path = entry.path();
+            let Ok(current) = local::inspect(&path) else { continue };
+            if current.directory == self.fingerprint.directory
+                && current.identity == self.fingerprint.identity
+                && current.created == self.fingerprint.created
+            {
+                return Ok(path);
+            }
+        }
+        Err(unavailable(Unavailable::NoSuchItem))
     }
     pub fn refresh(&self, path: &Path) -> io::Result<Self> {
         let mut location = Self::capture(path)?;

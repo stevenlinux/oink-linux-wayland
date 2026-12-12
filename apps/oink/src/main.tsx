@@ -4,6 +4,7 @@ import 'oink-ui/styles.css';
 import './app.css';
 import { StartupWindow } from './window/StartupPanel';
 import { App } from './App';
+import { FileTransferDrop } from './window/FileTransferDrop';
 import { agent, start, waitForStartup } from './api/store';
 import { setLanguage } from './i18n';
 const settingsPreview=import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')==='settings';
@@ -15,6 +16,9 @@ if(hotkeyPreview) {
  void import('./settings/SettingsPreview').then(({SettingsPreview})=>createRoot(document.getElementById('root')!).render(<StrictMode><SettingsPreview/></StrictMode>));
 } else if(preview) {
  void import('./arrange/GroupPreview').then(({GroupPreview})=>createRoot(document.getElementById('root')!).render(<StrictMode><GroupPreview/></StrictMode>));
+} else if (new URLSearchParams(location.search).get('view') === 'drop') {
+ // 文件传送区是独立窗口：只需要拖放与一次 api_call，不启动完整外壳。
+ createRoot(document.getElementById('root')!).render(<StrictMode><FileTransferDrop/></StrictMode>);
 } else {
  // Resolve the route, platform and preferences before React's first render.
  // start() subscribes before querying, preserving events during initial load.

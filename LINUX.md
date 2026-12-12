@@ -10,9 +10,15 @@
 | 输入采集 | `evdev` 读取 `/dev/input/event*`；键盘/鼠标启动共享时 `EVIOCGRAB` 独占，事件经路由后按需转发 |
 | 输入注入 | 优先使用 xdg-desktop-portal RemoteDesktop + libei/EIS 的合成器原生绝对指针（跨全部显示器）；未授权时回退 `uinput` 虚拟键盘/指针 |
 | 显示器 | KDE：`kscreen-doctor -j`；COSMIC：`cosmic-randr list --kdl`；wlroots：`wlr-randr --json`；2 秒轮询变化 |
+| 布局写入（KDE） | `kscreen-doctor output.<name>.position.<x>,<y>` 原子应用，仅改位置；镜像组拒绝写入，写后以 KScreen 实际报告为准 |
 | 剪贴板 | `wlr-data-control`（KWin/COSMIC 均提供）：文本、HTML、RTF、PNG、`text/uri-list` 文件 |
+| 音频 | 采集：`parec` 读默认输出的 monitor（PipeWire/PulseAudio 兼容层），48 kHz 浮点立体声；回放：cpal 的 ALSA host（PipeWire 的 `default` PCM）。转发时临时静音默认 sink，原状态写入恢复目录，`finish`/崩溃后自动还原 |
+| 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），对端用 uinput 触摸板重放：目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径 |
+| 远控光标 | 远控期间切换到全透明 Xcursor 主题（`plasma-apply-cursortheme`），返回本机时恢复；原主题写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 |
+| 文件传送（拖拽替代） | 托盘菜单「文件传送区…」或 `--drop` 打开一个置顶小窗口；把文件拖进去后，Oink 像文件管理器复制一样把 `text/uri-list` 放进剪贴板，现有同步管线随即送到对端，在另一台电脑粘贴即可。Wayland 不允许向其它应用注入拖拽，但允许用户把文件拖进我们自己的窗口 |
 | UI | Tauri 2 + WebKitGTK 4.1；单窗口，`api_call` 直接连本地 IPC 后台 |
 | 单二进制 | UI 进程用 `--backend` 重新执行自身作为无界面服务，AppImage 不需要第二个可执行文件 |
+| 登录自启动 | XDG autostart：写 `~/.config/autostart/oink.desktop`（AppImage 指向镜像文件本身，带 `--background` 静默进托盘）；KDE 的「自动启动」页显示同一项 |
 | 组网/布局/路由 | 平台无关代码原样复用，双机已验证 `online_count: 2` |
 
 ## 安装
@@ -22,6 +28,10 @@
 AppImage 依赖系统 WebKitGTK 与托盘库（不随 AppImage 打包）：
 
 - Debian/Ubuntu：`sudo apt install libwebkit2gtk-4.1-0 libayatana-appindicator3-1`
+- Fedora：`sudo dnf install webkit2gtk4.1 libayatana-appindicator-gtk3 kscreen`
+- 音频转发额外需要 `parec`/`pactl`（Fedora 的 `pulseaudio-utils`，Debian/Ubuntu 同名包）与
+  ALSA 兼容层（PipeWire 用 `pipewire-alsa`；PulseAudio 自带）。缺少时音频按钮会报采集失败，
+  键鼠/剪贴板不受影响。
 - KDE 额外需要 `kscreen`（提供 `kscreen-doctor`）；COSMIC 自带 `cosmic-randr`
 - COSMIC 托盘图标显示在面板的 **Status Area** applet 中；如果面板没有该 applet，
   在面板设置里添加（或安装 `cosmic-applet-status-area`，Pop!_OS 默认已带）。
@@ -108,17 +118,19 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
 
 ## 已知限制（Wayland 决定，非实现遗漏）
 
-- **无法隐藏/锁定本机光标**：Wayland 没有客户端可用的全局光标隐藏或 warp API。
-  远端控制期间本机光标会停在最后位置（仍可见）；返回本机时按记录的坐标恢复。
-  macOS 的“隐藏并冻结光标”在 Wayland 上做不到。
-- **uinput 回退只覆盖单输出**：若未批准远程控制授权（或桌面不提供
-  ConnectToEIS），绝对指针会退回 uinput；COSMIC 只把它映射到一个输出，
-  第二块屏幕不可达。批准 portal 对话框即可启用跨屏 EIS 注入。
-- **触摸板手势不完整**：触摸板仅在“指针在其它设备”时被独占，此时提供单指移动、
-  双指滚动与轻点；捏合/旋转/三指手势不会转发。本机使用时触摸板完全交给合成器，
+- **光标只是不可见，没有被锁定**：远控期间切换到全透明光标主题，本机光标仍然
+  响应注入的移动，只是看不到。Wayland 没有可以冻结光标的客户端 API；KWin 的
+  hidecursor 效果只在空闲后隐藏，注入的移动会把它重新唤出，所以不用它。
+  使用内置光标（未从主题加载）的游戏可能仍显示光标。
+- **uinput 回退的覆盖范围取决于合成器**：KWin 把 uinput 绝对指针映射到整个
+  workspace 几何（libinput 后端用 `workspace()->geometry()`），因此 KWin 上
+  回退路径也能跨全部输出；COSMIC 仍可能把它绑定到单个输出。批准 portal
+  对话框即可在所有桌面启用跨屏 EIS 注入。
+- **触摸板手势依赖对端注入能力**：多指接触点只有在对端声明
+  `oink.input.contacts/1` 且本地开启“转发手势”（默认开启）时才占用触摸板；
+  否则触摸板保持单指移动/双指滚动的旧路径。本机使用时触摸板完全交给合成器，
   因此本机触摸板移动会让 Oink 的光标位置估计产生偏差。
-- **音频共享**：`oink-audio` 仍只有 macOS/Windows 采集实现；Linux 上音频转发不可用。
-- **跨设备拖放**：Wayland 不允许普通客户端监视其他应用的拖拽会话，也不允许在没有本窗口按下序列的情况下向其他应用注入拖拽，因此 macOS/Windows 的“拖到另一台机器”无法在 Wayland 上原样复刻。替代方式是复制文件后在对端粘贴：Oink 会先把文件内容传到本地
+- **跨设备拖放**：Wayland 不允许普通客户端监视其他应用的拖拽会话，也不允许在没有本窗口按下序列的情况下向其他应用注入拖拽；XWayland 也没有把 X11 Xdnd 桥接成 Wayland drag 的实现（`xwayland-selection.c` 只处理剪贴板选择，没有 `start_drag`）。因此 macOS/Windows 的“拖到另一台机器”无法在 Wayland 上原样复刻。替代方式有两个：①**文件传送区**（托盘菜单或 `--drop`）——把文件拖进 Oink 自己的置顶窗口，Oink 把它发布成本地剪贴板，之后与普通复制完全一样；②直接复制文件后在对端粘贴。Oink 会先把文件内容传到本地
   `~/.cache/oink/clipboard-files/`，再以指向本地真实路径的 `text/uri-list`
   发布，所以文件管理器/文档编辑器粘贴到的是实际文件而不是源机器路径。
   复制的 PNG 文件还会同时以 `image/png` 提供，可直接粘进 Word/LibreOffice。
@@ -127,9 +139,9 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   另有“刷新布局”按钮，可手动重新拉取组内当前排列。
 - **托盘/菜单**：托盘提供图标与“显示 / 退出”菜单，没有 macOS/Windows 的完整原生菜单；
   COSMIC 需要在面板添加 Status Area applet 才能看到托盘图标。
-- **原生显示器写入**：布局同步只读；不会替用户修改 KWin/COSMIC 的显示器配置。
+- **原生显示器写入**：KDE Plasma（含 Wayland 会话）通过 `kscreen-doctor` 支持**仅位置**的布局写入；COSMIC/wlroots 仍为只读。镜像（clone）组拒绝写入，写入后以 KScreen 实际报告为准。
+- **热拔插**：USB/蓝牙键盘或触摸板在按键、手势进行中被拔出时，内核不会再发对应的抬起事件，对端可能保持按下状态直到下一次操作。正常抬起、切换本机/远端、停止共享都会正确释放。
 - **自动更新**：更新通道仍只面向 macOS/Windows。
-- **登录自启动**：尚未写 XDG autostart 条目。
 
 ## 技术要点
 
@@ -142,7 +154,41 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   `usb-tablet` 相同；但 COSMIC 会把它绑定到单个输出，这是回退路径的限制。
 - 剪贴板后端在 `crates/oink-clipboard/src/linux/`，基于
   `wl-clipboard-rs` 的 `watch` + `copy_multi`，一次发布会提供全部可用 MIME。
+- 剪贴板协商：Linux 没有 Mac/Windows 原生格式（UTI、CF_*）的重建契约，因此
+  一律以 **portable MIME 契约**（`mime:text/plain;charset=utf-8` 等）与对端协商；
+  不会声明某个原生平台身份。这样与 macOS、Windows 及另一台 Linux 对端都能互通。
 - 显示后端在 `crates/oink-display/src/linux/`：各桌面工具输出统一成
   `DisplayInfo`，变化用轮询。
 - Linux UI 外壳在 `apps/oink/src-tauri/src/linux.rs`；macOS/Windows 的
   `app.rs`/`shell.rs` 未改动。
+- 登录自启动在 `crates/oink-autostart/src/linux.rs`：Entry 的 `Exec` 用
+  `$APPIMAGE`（在 AppImage 内 `current_exe()` 指向的是临时挂载路径），并带
+  `--background`；UI 外壳检测到该参数时只驻留托盘、不弹主窗口。桌面「会话和启动」
+  设置与本开关读写同一份 desktop 文件，状态以文件为准。
+- 手动可达性探测（`LinkLayer::probe_address`）在有 Linux 错误队列时走
+  `IP_RECVERR` + `MSG_ERRQUEUE`：目标端口关闭会立刻返回 `Refused`，不必等
+  QUIC 的 PTO 重传或 5 秒预算。
+- 触摸板手势在 `crates/oink-input/src/linux/mod.rs`：多指接触点按
+  `oink_foundation::contacts::Sample` 归一化到 65535 参考面后作为
+  `InputEvent::TouchpadSample` 交给路由；路由层（`oink-routing` 的 contacts
+  模块）在开启“转发手势”且焦点在远端时转换成 `InputMsg::TouchpadContacts`
+  帧。接收端在 `crates/oink-input/src/linux/uinput.rs` 用第二个 uinput 设备
+  重放。设备必须同时具备：`ABS_X/ABS_Y`（单触轴）、`ABS_MT_SLOT`/
+  `ABS_MT_TRACKING_ID`/`ABS_MT_POSITION_X/Y`、`INPUT_PROP_POINTER`、
+  `BTN_TOUCH`，以及 `BTN_TOOL_FINGER`（udev 用它判定触摸板；少了它会被标成
+  `ID_INPUT_TOUCHSCREEN`）。没有压力轴时 libinput 还按 `BTN_TOOL_FINGER/
+  DOUBLETAP/TRIPLETAP/QUADTAP/QUINTTAP` 数手指，所以注入端随接触点数维护这些
+  位。本机用 `libinput list-devices` 与 `libinput debug-events` 验证过：设备
+  显示 `Capabilities: pointer gesture`、udev 标 `ID_INPUT_TOUCHPAD=1`，注入一次
+  双指捏合能得到 `GESTURE_PINCH_BEGIN/UPDATE/END`（自检见
+  `OINK_TOUCHPAD_SELFTEST`/`OINK_TOUCHPAD_GESTURE`）。合成器随后按自己的配置
+  消费这些手势。
+- Linux 音频在 `crates/oink-audio/src/linux.rs`：采集端 spawn `parec`
+  （回退 `pw-record`）按 10 ms 块读 monitor；回放端用 cpal 的 ALSA 输出，
+  回调时间戳取 `OutputCallbackInfo` 的 playback/callback 差值。源静音通过
+  `pactl set-sink-mute` 实现，原状态与 sink 名写进恢复目录的
+  `linux-source-mute.json`。
+- 远控光标隐藏（`crates/oink-input/src/linux/cursor_hide.rs`）：读取当前主题
+  的全部光标名，在 `~/.icons/oink-hidden/cursors` 生成同名全透明 Xcursor
+  （24×24，热区 0,0），用 `plasma-apply-cursortheme` 切换。`plasma-apply-cursortheme`
+  只扫描 `~/.icons`（不是 XDG data 目录），所以主题必须装在这里。

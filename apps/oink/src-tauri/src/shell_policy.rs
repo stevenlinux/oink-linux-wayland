@@ -3,6 +3,7 @@ use oink_agent::backend::{PanelAnchor, PanelRect};
 use serde::{Deserialize, Serialize};
 
 /// A login/background start stays windowless even if backend startup fails.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn shows_on_start(login: bool, background: bool) -> bool {
     !login && !background
 }

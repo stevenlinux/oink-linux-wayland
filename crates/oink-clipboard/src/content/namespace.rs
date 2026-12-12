@@ -16,6 +16,7 @@ mod files;
 pub use files::Files;
 #[cfg(target_os = "macos")]
 pub(crate) use files::Flat;
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_imports))]
 pub(crate) use files::Names;
 
 /// The received copy owned by the OS provider or direct clipboard cache.

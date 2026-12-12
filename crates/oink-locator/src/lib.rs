@@ -583,6 +583,7 @@ fn over_pixel(dst: u32, src: u32) -> u32 {
 }
 
 /// 每帧最长间隔：平台不知道刷新率时按 60 Hz。
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub(crate) const DEFAULT_FRAME: Duration = Duration::from_micros(16_667);
 
 #[cfg(not(any(target_os = "macos", windows)))]
@@ -593,6 +594,7 @@ mod platform {
         false
     }
 
+    #[allow(dead_code)]
     pub(crate) struct Layer {
         pub surface: usize,
         pub rect: CellRect,

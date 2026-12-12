@@ -4,10 +4,7 @@
 //! `zwlr_output_manager_v1` and ship the `wlr-randr` tool. The JSON shape is
 //! read tolerantly because field presence varies between wlr-randr releases.
 
-use oink_foundation::{
-    display::DisplayInfo,
-    geom::Rect,
-};
+use oink_foundation::{display::DisplayInfo, geom::Rect};
 use serde_json::Value;
 
 use super::{builtin_connector, virtual_name};
@@ -59,7 +56,11 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<DisplayInfo>, String> {
         };
         let modes = output.get("modes").and_then(Value::as_array);
         let current = modes
-            .and_then(|modes| modes.iter().find(|mode| mode.get("current").and_then(Value::as_bool) == Some(true)))
+            .and_then(|modes| {
+                modes
+                    .iter()
+                    .find(|mode| mode.get("current").and_then(Value::as_bool) == Some(true))
+            })
             .or_else(|| output.get("current_mode").filter(|mode| mode.is_object()))
             .or_else(|| {
                 let index = output.get("current_mode")?.as_u64()? as usize;
@@ -77,13 +78,8 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<DisplayInfo>, String> {
             ((mode_w / scale).round().max(1.0), (mode_h / scale).round().max(1.0))
         };
         let physical = output.get("physical_size");
-        let reference = physical.and_then(|size| {
-            Some(super::reference_extent(
-                number(size, "width")?,
-                number(size, "height")?,
-                rotation,
-            )?)
-        });
+        let reference = physical
+            .and_then(|size| super::reference_extent(number(size, "width")?, number(size, "height")?, rotation));
         let model = output.get("model").and_then(Value::as_str).unwrap_or("");
         let make = output.get("make").and_then(Value::as_str).unwrap_or("");
         let display_name = if model.is_empty() {
@@ -107,7 +103,9 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<DisplayInfo>, String> {
     if displays.is_empty() {
         return Err("wlr-randr: no enabled outputs".into());
     }
-    if !displays.iter().any(|display| display.is_primary) && let Some(first) = displays.first_mut() {
+    if !displays.iter().any(|display| display.is_primary)
+        && let Some(first) = displays.first_mut()
+    {
         first.is_primary = true;
     }
     displays.sort_by(|a, b| {

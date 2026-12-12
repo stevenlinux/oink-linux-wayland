@@ -178,14 +178,8 @@ pub(super) fn to_hid(code: u16) -> Option<KeyCode> {
 pub(super) fn to_linux(code: KeyCode) -> Option<u16> {
     let usage = code.usage();
     match code.page() {
-        KeyCode::PAGE_KEYBOARD => KEYBOARD
-            .iter()
-            .find(|(_, hid)| *hid == usage)
-            .map(|(linux, _)| linux.0),
-        KeyCode::PAGE_CONSUMER => CONSUMER
-            .iter()
-            .find(|(_, hid)| *hid == usage)
-            .map(|(linux, _)| linux.0),
+        KeyCode::PAGE_KEYBOARD => KEYBOARD.iter().find(|(_, hid)| *hid == usage).map(|(linux, _)| linux.0),
+        KeyCode::PAGE_CONSUMER => CONSUMER.iter().find(|(_, hid)| *hid == usage).map(|(linux, _)| linux.0),
         _ => None,
     }
 }
@@ -231,14 +225,7 @@ pub(super) fn looks_like_keyboard(keys: &evdev::AttributeSetRef<evdev::KeyCode>)
 }
 
 pub(super) fn looks_like_media(keys: &evdev::AttributeSetRef<evdev::KeyCode>) -> bool {
-    CONSUMER
-        .iter()
-        .any(|(code, _)| keys.contains(*code))
-}
-
-pub(super) fn has_consumer_key(code: u16) -> bool {
-    let code = evdev::KeyCode(code);
-    CONSUMER.iter().any(|(linux, _)| *linux == code)
+    CONSUMER.iter().any(|(code, _)| keys.contains(*code))
 }
 
 /// Every Linux key code the virtual keyboard advertises.

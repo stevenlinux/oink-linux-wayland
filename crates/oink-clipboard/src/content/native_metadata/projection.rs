@@ -1,5 +1,10 @@
 //! Turn fulfilled promise capabilities into native file items, preserving the
 //! source's ordered formats and their representation identities.
+
+// Promises are produced and consumed only by the macOS and Windows native
+// clipboard contracts; Linux never projects them into an inventory.
+#![cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+
 use super::*;
 use crate::model::{
     ContentItem, FileNode, Inventory, ItemId, Medium, NativeFormat, Representation, RepresentationData,

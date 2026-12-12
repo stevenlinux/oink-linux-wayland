@@ -20,9 +20,7 @@ use std::{
 
 use ashpd::desktop::{
     CreateSessionOptions, PersistMode,
-    remote_desktop::{
-        ConnectToEISOptions, DeviceType, RemoteDesktop, SelectDevicesOptions, StartOptions,
-    },
+    remote_desktop::{ConnectToEISOptions, DeviceType, RemoteDesktop, SelectDevicesOptions, StartOptions},
 };
 use futures_util::StreamExt;
 use reis::{
@@ -50,21 +48,16 @@ impl Injector {
         let (tx, rx) = mpsc::unbounded_channel();
         let ready = Arc::new(AtomicBool::new(false));
         let thread_ready = Arc::clone(&ready);
-        std::thread::Builder::new()
-            .name("oink-eis".into())
-            .spawn(move || {
-                let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                else {
-                    warn!("could not create the EIS runtime");
-                    return;
-                };
-                if let Err(error) = runtime.block_on(run(rx, Arc::clone(&thread_ready))) {
-                    warn!(%error, "EIS absolute pointer unavailable; using uinput");
-                }
-                thread_ready.store(false, Ordering::Release);
-            })?;
+        std::thread::Builder::new().name("oink-eis".into()).spawn(move || {
+            let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {
+                warn!("could not create the EIS runtime");
+                return;
+            };
+            if let Err(error) = runtime.block_on(run(rx, Arc::clone(&thread_ready))) {
+                warn!(%error, "EIS absolute pointer unavailable; using uinput");
+            }
+            thread_ready.store(false, Ordering::Release);
+        })?;
         Ok(Self { tx, ready })
     }
 
@@ -78,11 +71,8 @@ impl Injector {
 }
 
 fn monotonic_us() -> u64 {
+    let mut value = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     // SAFETY: CLOCK_MONOTONIC writes one kernel-owned timespec.
-    let mut value = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
     unsafe {
         libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut value);
     }
@@ -113,9 +103,7 @@ async fn run(
     if !selected.devices().contains(DeviceType::POINTER) {
         return Err("portal did not grant pointer control".into());
     }
-    let fd = remote
-        .connect_to_eis(&session, ConnectToEISOptions::default())
-        .await?;
+    let fd = remote.connect_to_eis(&session, ConnectToEISOptions::default()).await?;
     let context = ei::Context::new(UnixStream::from(fd))?;
     let (_connection, mut events) = context
         .handshake_tokio("oink", ei::handshake::ContextType::Sender)

@@ -1,5 +1,8 @@
 //! An install request owns the main window until failure or process replacement.
 
+// The updater window flow is driven by the macOS/Windows UI shell.
+#![cfg_attr(target_os = "linux", allow(dead_code))]
+
 /// Decode inside the command boundary so rejected updater arguments have a
 /// logged, typed receipt instead of Tauri's unstructured argument-error string.
 pub(crate) fn decode(request: serde_json::Value) -> Result<oink_agent::api::Request, oink_agent::api::ApiError> {

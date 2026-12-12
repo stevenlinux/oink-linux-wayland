@@ -6,6 +6,12 @@ use oink_clipboard::{ChangeHandler, ClipData, ClipSnapshot, ClipboardError, Sens
 use oink_test_support::clipboard::FakeClipboard;
 
 #[test]
+// The fixture mixes a native custom format, which only exists on the native
+// platforms; a Linux build cannot reconstruct it, so the copy never completes.
+#[cfg_attr(
+    not(any(target_os = "macos", windows)),
+    ignore = "native custom formats only exist on macOS/Windows builds"
+)]
 fn rich_text_readers_do_not_create_a_waiting_file_transfer() {
     crate::test_watchdog::run(
         module_path!(),

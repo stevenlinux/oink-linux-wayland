@@ -100,6 +100,7 @@ impl Batch {
         path: &Path,
         logical: Vec<String>,
         inherited: &[Followed],
+        allow_external: bool,
     ) -> io::Result<Option<Captured>> {
         for guard in inherited {
             guard.verify()?;
@@ -132,6 +133,12 @@ impl Batch {
         readable(&target, &fingerprint)?;
         let internal = self.inside(&target, &fingerprint)?;
         if cfg!(windows) && internal.is_some() {
+            return Ok(None);
+        }
+        if internal.is_none() && !allow_external && fingerprint.directory {
+            // Directory enumeration must not walk into a directory outside the
+            // granted root. File links stay listable; the user selects them
+            // explicitly and `resolve()` still bounds the final path.
             return Ok(None);
         }
         if let Some(destination) = internal {

@@ -54,7 +54,13 @@ const MAX_CLIP_BYTES: u64 = 32 * 1024 * 1024;
 /// huge copy from filling the cache disk.
 const MAX_RECEIVED_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
-const TEXT_MIMES: &[&str] = &["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"];
+const TEXT_MIMES: &[&str] = &[
+    "text/plain;charset=utf-8",
+    "UTF8_STRING",
+    "text/plain",
+    "STRING",
+    "TEXT",
+];
 const HTML_MIMES: &[&str] = &["text/html", "text/html;charset=utf-8"];
 const RTF_MIMES: &[&str] = &["text/rtf", "application/rtf"];
 const PNG_MIMES: &[&str] = &["image/png"];
@@ -81,11 +87,7 @@ impl State {
         if self.paused.load(Ordering::Acquire) {
             return;
         }
-        let handlers = self
-            .handlers
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .clone();
+        let handlers = self.handlers.lock().unwrap_or_else(|error| error.into_inner()).clone();
         for handler in handlers {
             handler();
         }
@@ -135,12 +137,7 @@ impl Drop for Backend {
         {
             cancel.cancel();
         }
-        if let Some(thread) = self
-            .thread
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .take()
-        {
+        if let Some(thread) = self.thread.lock().unwrap_or_else(|error| error.into_inner()).take() {
             let _ = thread.join();
         }
     }
@@ -154,16 +151,13 @@ fn watch_thread(state: Arc<State>) {
             return;
         }
     };
-    *state.cancel.lock().unwrap_or_else(|error| error.into_inner()) =
-        Some(watcher.cancel_handle());
+    *state.cancel.lock().unwrap_or_else(|error| error.into_inner()) = Some(watcher.cancel_handle());
     info!("Wayland clipboard watcher started");
 
     while !state.stop.load(Ordering::Acquire) {
         match watcher.next_event() {
             Ok(Some(ClipboardEvent::Changed {
-                mime_types,
-                mut offer,
-                ..
+                mime_types, mut offer, ..
             })) => {
                 let (items, sensitivity, identity) = read_offer(&mime_types, &mut offer);
                 let count = state.bump();
@@ -173,28 +167,16 @@ fn watch_thread(state: Arc<State>) {
                     change_count: count,
                 };
                 let provider = Arc::new(MemoryProvider::new(snapshot.items.clone()));
-                *state
-                    .provider
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner()) = Some(provider);
+                *state.provider.lock().unwrap_or_else(|error| error.into_inner()) = Some(provider);
                 *state.key.lock().unwrap_or_else(|error| error.into_inner()) = identity;
-                *state
-                    .snapshot
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner()) = snapshot;
+                *state.snapshot.lock().unwrap_or_else(|error| error.into_inner()) = snapshot;
                 state.notify();
             }
             Ok(Some(ClipboardEvent::Cleared { .. })) => {
                 let count = state.bump();
-                *state
-                    .provider
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner()) = None;
+                *state.provider.lock().unwrap_or_else(|error| error.into_inner()) = None;
                 *state.key.lock().unwrap_or_else(|error| error.into_inner()) = [0; 32];
-                *state
-                    .snapshot
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner()) = ClipSnapshot {
+                *state.snapshot.lock().unwrap_or_else(|error| error.into_inner()) = ClipSnapshot {
                     items: Vec::new(),
                     sensitivity: Sensitivity::Normal,
                     change_count: count,
@@ -223,8 +205,7 @@ fn read_offer(
             .find(|mime| mime_types.iter().any(|offered| offered == mime))
     };
     let has_password_hint = mime_types.iter().any(|mime| {
-        mime.eq_ignore_ascii_case("x-kde-passwordManagerHint")
-            || mime.eq_ignore_ascii_case("x-gnome-privacy-hint")
+        mime.eq_ignore_ascii_case("x-kde-passwordManagerHint") || mime.eq_ignore_ascii_case("x-gnome-privacy-hint")
     });
     let mut hash = blake3::Hasher::new();
     for mime in mime_types {
@@ -324,10 +305,14 @@ fn parse_uri_list(bytes: &[u8]) -> Vec<FileEntry> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let Some(path) = line.strip_prefix("file://") else { continue };
+        let Some(path) = line.strip_prefix("file://") else {
+            continue;
+        };
         let Some(path) = percent_decode(path) else { continue };
         let path = std::path::PathBuf::from(path);
-        let Ok(metadata) = std::fs::metadata(&path) else { continue };
+        let Ok(metadata) = std::fs::metadata(&path) else {
+            continue;
+        };
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -380,7 +365,9 @@ fn wayland_inventory(items: &[ClipData]) -> Inventory {
     for item in items {
         let ClipData::Files(entries) = item else { continue };
         for entry in entries {
-            let Some(path) = entry.local_path.as_deref() else { continue };
+            let Some(path) = entry.local_path.as_deref() else {
+                continue;
+            };
             if !path
                 .extension()
                 .is_some_and(|ext| ext.to_string_lossy().eq_ignore_ascii_case("png"))
@@ -388,7 +375,9 @@ fn wayland_inventory(items: &[ClipData]) -> Inventory {
                 continue;
             }
             has_png_file = true;
-            let Ok(metadata) = std::fs::metadata(path) else { continue };
+            let Ok(metadata) = std::fs::metadata(path) else {
+                continue;
+            };
             if !metadata.is_file() || metadata.len() > MAX_CLIP_BYTES {
                 continue;
             }
@@ -452,9 +441,7 @@ fn uri_encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {
-                out.push(byte as char)
-            }
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => out.push(byte as char),
             _ => out.push_str(&format!("%{byte:02X}")),
         }
     }
@@ -468,7 +455,9 @@ impl MemoryProvider {
         for item in &items {
             let ClipData::Files(entries) = item else { continue };
             for entry in entries {
-                let Some(path) = entry.local_path.as_ref() else { continue };
+                let Some(path) = entry.local_path.as_ref() else {
+                    continue;
+                };
                 roots.push((NodeId(roots.len() as u64 + 1), path.clone()));
             }
         }
@@ -478,16 +467,15 @@ impl MemoryProvider {
             Local::clipboard(roots).ok()
         };
         if let Some(files) = files.as_ref() {
-            let mut next = inventory
+            let first = inventory
                 .items
                 .iter()
                 .flat_map(|item| item.representations.iter())
                 .map(|representation| representation.id.0 + 1)
                 .max()
                 .unwrap_or(0);
-            for root in files.roots() {
-                let id = RepresentationId(next);
-                next += 1;
+            for (offset, root) in files.roots().iter().enumerate() {
+                let id = RepresentationId(first + offset as u32);
                 inventory.items.push(ContentItem {
                     id: ItemId(inventory.items.len() as u32),
                     virtual_files: false,
@@ -536,9 +524,7 @@ impl Provider for MemoryProvider {
     }
 
     fn namespace(&self) -> Option<Arc<dyn Namespace>> {
-        self.files
-            .clone()
-            .map(|files| files as Arc<dyn Namespace>)
+        self.files.clone().map(|files| files as Arc<dyn Namespace>)
     }
 
     fn translator(&self) -> Arc<dyn Translator> {
@@ -549,11 +535,7 @@ impl Provider for MemoryProvider {
 struct LinuxTranslator;
 
 impl Translator for LinuxTranslator {
-    fn standard(
-        &self,
-        representation: &Representation,
-        bytes: &[u8],
-    ) -> std::io::Result<Vec<ClipData>> {
+    fn standard(&self, representation: &Representation, bytes: &[u8]) -> std::io::Result<Vec<ClipData>> {
         content::decode_standard(representation, bytes)
     }
 }
@@ -564,11 +546,7 @@ impl ClipboardBackend for Backend {
     }
 
     fn clipboard_key(&self) -> std::io::Result<[u8; 32]> {
-        Ok(*self
-            .state
-            .key
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()))
+        Ok(*self.state.key.lock().unwrap_or_else(|error| error.into_inner()))
     }
 
     fn read(&self) -> Result<ClipSnapshot, ClipboardError> {
@@ -707,9 +685,15 @@ fn materialize_received_files(spec: &mut NativeSpec) {
     if spec.files.is_empty() {
         return;
     }
-    let Some(contents) = spec.file_contents.clone() else { return };
-    let Ok(Some(entries)) = contents.descriptor_entries() else { return };
-    let Ok(Some(nodes)) = contents.descriptor_nodes() else { return };
+    let Some(contents) = spec.file_contents.clone() else {
+        return;
+    };
+    let Ok(Some(entries)) = contents.descriptor_entries() else {
+        return;
+    };
+    let Ok(Some(nodes)) = contents.descriptor_nodes() else {
+        return;
+    };
     debug!(
         entries = entries.len(),
         nodes = nodes.len(),
@@ -812,12 +796,14 @@ fn materialize_received_files(spec: &mut NativeSpec) {
     let materialized = spec.files.iter().filter(|entry| entry.local_path.is_some()).count();
     if materialized == 0 {
         let _ = std::fs::remove_dir_all(&root);
-        warn!(entries = entries.len(), "received clipboard files could not be materialized");
+        warn!(
+            entries = entries.len(),
+            "received clipboard files could not be materialized"
+        );
     }
     debug!(
         failed,
-        materialized,
-        total, "received clipboard file materialization finished"
+        materialized, total, "received clipboard file materialization finished"
     );
 }
 
@@ -846,6 +832,33 @@ fn file_uri_list(files: &[FileEntry]) -> Option<Vec<u8>> {
     } else {
         Some((uris.join("\r\n") + "\r\n").into_bytes())
     }
+}
+
+/// Publishes an explicit file list as the regular selection. The result has
+/// exactly the shape a file manager produces, so the capture thread forwards
+/// it like any user copy; it never records a local owner that would suppress
+/// that capture.
+pub fn publish_files(paths: &[std::path::PathBuf]) -> Result<(), String> {
+    if paths.is_empty() {
+        return Err("no files selected".into());
+    }
+    let mut uris = Vec::with_capacity(paths.len());
+    for path in paths {
+        if !path.is_absolute() {
+            return Err(format!("not an absolute path: {}", path.display()));
+        }
+        uris.push(format!("file://{}", uri_encode(&path.to_string_lossy())));
+    }
+    let mut options = wl_clipboard_rs::copy::Options::new();
+    options
+        .clipboard(wl_clipboard_rs::copy::ClipboardType::Regular)
+        .sensitive(false);
+    options
+        .copy_multi(vec![wl_clipboard_rs::copy::MimeSource {
+            source: wl_clipboard_rs::copy::Source::Bytes((uris.join("\r\n") + "\r\n").into_bytes().into_boxed_slice()),
+            mime_type: wl_clipboard_rs::copy::MimeType::Specific("text/uri-list".into()),
+        }])
+        .map_err(|error| error.to_string())
 }
 
 impl Backend {
@@ -1023,5 +1036,49 @@ mod tests {
         let uris = String::from_utf8(file_uri_list(&spec.files).unwrap()).unwrap();
         assert!(uris.contains("file:///"));
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    }
+
+    /// Live probe against an isolated compositor (a headless weston works):
+    ///   WAYLAND_DISPLAY=oink-test OINK_CLIP_PUBLISH_TEST=1 \
+    ///     cargo test -p oink-clipboard --lib publish_files_sets_a_uri_list_selection
+    #[test]
+    fn publish_files_sets_a_uri_list_selection() {
+        if std::env::var_os("OINK_CLIP_PUBLISH_TEST").is_none() {
+            return;
+        }
+        // An isolated compositor may still be starting; wait for its socket.
+        if let Ok(display) = std::env::var("WAYLAND_DISPLAY") {
+            let socket = std::path::Path::new(&std::env::var("XDG_RUNTIME_DIR").unwrap_or_default()).join(&display);
+            for _ in 0..50 {
+                if socket.exists() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+        }
+        let path = std::env::temp_dir().join("oink publish test.txt");
+        std::fs::write(&path, b"x").unwrap();
+        match publish_files(std::slice::from_ref(&path)) {
+            Ok(()) => {}
+            // Plain weston has no data-control protocol; only wlroots-based
+            // or KWin compositors can host this probe.
+            Err(error) if error.contains("data-control") => {
+                eprintln!("compositor lacks data-control support; skipping: {error}");
+                let _ = std::fs::remove_file(&path);
+                return;
+            }
+            Err(error) => panic!("publish the file list: {error}"),
+        }
+        let (mut pipe, _mime) = wl_clipboard_rs::paste::get_contents(
+            wl_clipboard_rs::paste::ClipboardType::Regular,
+            wl_clipboard_rs::paste::Seat::Unspecified,
+            wl_clipboard_rs::paste::MimeType::Specific("text/uri-list"),
+        )
+        .expect("read back the published selection");
+        use std::io::Read;
+        let mut text = String::new();
+        pipe.read_to_string(&mut text).unwrap();
+        assert!(text.contains("oink%20publish%20test.txt"), "{text}");
+        let _ = std::fs::remove_file(&path);
     }
 }

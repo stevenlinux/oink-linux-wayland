@@ -1,4 +1,8 @@
 //! Display-only receipts, never installation or ownership authority.
+
+// Receipt parsing serves the native plugin installers; Linux has no plugin.
+#![cfg_attr(target_os = "linux", allow(dead_code))]
+
 use super::MicrophonePluginStep;
 use serde::Deserialize;
 #[derive(Deserialize)]

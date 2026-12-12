@@ -248,6 +248,7 @@ pub fn emit_gesture(stamp: Option<(u64, i64, i64)>, gesture: crate::gesture_trac
     notify();
 }
 /// Raw button observations use the same bounded recorder queue, never a key payload.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn emit_button(button: crate::button_diagnostics::Transition) {
     let Some(buffer) = BUFFER.get() else { return };
     let record = Record {

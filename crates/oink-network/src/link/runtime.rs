@@ -2040,6 +2040,10 @@ impl Network {
         }
         let mut probe_index = 0;
         while probe_index < self.address_probes.len() {
+            // Linux queues ICMP errors separately from payload; consult it so a
+            // closed port fails now instead of at Quinn's next PTO send.
+            #[cfg(target_os = "linux")]
+            self.address_probes[probe_index].socket.poll_icmp_error();
             let error = self.address_probes[probe_index]
                 .socket
                 .error

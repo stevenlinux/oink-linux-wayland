@@ -19,6 +19,7 @@
 //! a udev `uaccess` rule) and write access to `/dev/uinput` (mode 0666 or
 //! `uaccess`).
 
+mod cursor_hide;
 mod eis;
 mod keymap;
 mod uinput;
@@ -132,22 +133,23 @@ fn initial_cursor(desktop: Rect) -> Point {
 
 /// One-shot KWin script query of the compositor cursor.
 fn kwin_cursor() -> Option<Point> {
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     if !desktop.contains("kde") && !desktop.contains("plasma") {
         return None;
     }
     let qdbus = ["qdbus6", "qdbus"]
         .into_iter()
-        .find(|program| {
-            std::process::Command::new(program)
-                .arg("--help")
-                .output()
-                .is_ok()
-        })?;
-    let token = format!("OINK_CURSOR_{}_{}", std::process::id(), std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_nanos());
+        .find(|program| std::process::Command::new(program).arg("--help").output().is_ok())?;
+    let token = format!(
+        "OINK_CURSOR_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_nanos()
+    );
     let script = std::env::temp_dir().join(format!("{token}.js"));
     std::fs::write(
         &script,
@@ -210,6 +212,8 @@ struct Shared {
     /// button state is handed back exactly once per session.
     eis_handover: AtomicBool,
     eis_buttons: Mutex<std::collections::BTreeSet<u16>>,
+    /// Invisible cursor theme while the pointer belongs to another machine.
+    hidden_cursor: Mutex<Option<cursor_hide::HiddenCursor>>,
     stop: AtomicBool,
     paused: AtomicBool,
     alive: AtomicBool,
@@ -234,12 +238,7 @@ impl Shared {
         let rects: Vec<Rect> = displays.iter().map(|display| display.bounds).collect();
         if let Some(union) = union(&rects) {
             *self.desktop.lock().unwrap_or_else(|error| error.into_inner()) = union;
-            if let Some(injector) = self
-                .injector
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .as_mut()
-            {
+            if let Some(injector) = self.injector.lock().unwrap_or_else(|error| error.into_inner()).as_mut() {
                 injector.set_desktop(union);
             }
         }
@@ -262,10 +261,7 @@ impl Shared {
     }
 
     fn eis(&self) -> Option<Arc<eis::Injector>> {
-        self.eis
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .clone()
+        self.eis.lock().unwrap_or_else(|error| error.into_inner()).clone()
     }
 
     /// The ready EIS sender, performing the one-time handover of any pointer
@@ -277,11 +273,7 @@ impl Shared {
             return None;
         }
         if !self.eis_handover.swap(true, Ordering::AcqRel)
-            && let Some(injector) = self
-                .injector
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .as_mut()
+            && let Some(injector) = self.injector.lock().unwrap_or_else(|error| error.into_inner()).as_mut()
         {
             let _ = injector.release_buttons();
         }
@@ -290,19 +282,11 @@ impl Shared {
 
     fn pointer_move(&self, point: Point) {
         if let Some(eis) = self.eis_ready()
-            && eis.send(eis::Command::MoveTo {
-                x: point.x,
-                y: point.y,
-            })
+            && eis.send(eis::Command::MoveTo { x: point.x, y: point.y })
         {
             return;
         }
-        if let Some(injector) = self
-            .injector
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .as_mut()
-        {
+        if let Some(injector) = self.injector.lock().unwrap_or_else(|error| error.into_inner()).as_mut() {
             let _ = injector.move_to(point);
         }
     }
@@ -311,10 +295,7 @@ impl Shared {
         if let Some(eis) = self.eis_ready()
             && eis.send(eis::Command::Button { code, pressed })
         {
-            let mut buttons = self
-                .eis_buttons
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
+            let mut buttons = self.eis_buttons.lock().unwrap_or_else(|error| error.into_inner());
             if pressed {
                 buttons.insert(code);
             } else {
@@ -322,12 +303,7 @@ impl Shared {
             }
             return;
         }
-        if let Some(injector) = self
-            .injector
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .as_mut()
-        {
+        if let Some(injector) = self.injector.lock().unwrap_or_else(|error| error.into_inner()).as_mut() {
             let _ = injector.button(code, pressed);
         }
     }
@@ -338,37 +314,27 @@ impl Shared {
         {
             return;
         }
-        if let Some(injector) = self
-            .injector
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .as_mut()
-        {
+        if let Some(injector) = self.injector.lock().unwrap_or_else(|error| error.into_inner()).as_mut() {
             let _ = injector.scroll(dx, dy, pixels);
         }
     }
 
     fn release_pointer_buttons(&self) {
-        let codes: Vec<u16> = std::mem::take(
-            &mut *self
-                .eis_buttons
-                .lock()
-                .unwrap_or_else(|error| error.into_inner()),
-        )
-        .into_iter()
-        .collect();
+        let codes: Vec<u16> = std::mem::take(&mut *self.eis_buttons.lock().unwrap_or_else(|error| error.into_inner()))
+            .into_iter()
+            .collect();
         if let Some(eis) = self.eis() {
             for code in codes {
-                let _ = eis.send(eis::Command::Button {
-                    code,
-                    pressed: false,
-                });
+                let _ = eis.send(eis::Command::Button { code, pressed: false });
             }
         }
     }
 }
 
 pub(crate) fn backend() -> Result<Box<dyn InputBackend>, InputError> {
+    // A crash while the pointer was hidden leaves the transparent theme
+    // applied; heal it even when this run never enters remote mode.
+    cursor_hide::recover();
     let injects = injection_permission();
     let desktop = oink_display::platform_backend()
         .ok()
@@ -402,6 +368,7 @@ pub(crate) fn backend() -> Result<Box<dyn InputBackend>, InputError> {
             eis: Mutex::new(None),
             eis_handover: AtomicBool::new(false),
             eis_buttons: Mutex::new(std::collections::BTreeSet::new()),
+            hidden_cursor: Mutex::new(None),
             stop: AtomicBool::new(false),
             paused: AtomicBool::new(false),
             alive: AtomicBool::new(false),
@@ -430,10 +397,7 @@ fn capture_permission() -> bool {
 }
 
 fn injection_permission() -> bool {
-    std::fs::OpenOptions::new()
-        .write(true)
-        .open("/dev/uinput")
-        .is_ok()
+    std::fs::OpenOptions::new().write(true).open("/dev/uinput").is_ok()
 }
 
 pub(crate) struct LinuxInput {
@@ -474,11 +438,7 @@ impl InputBackend for LinuxInput {
         match eis::Injector::start() {
             Ok(eis) => {
                 self.shared.eis_handover.store(false, Ordering::Release);
-                *self
-                    .shared
-                    .eis
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner()) = Some(Arc::new(eis));
+                *self.shared.eis.lock().unwrap_or_else(|error| error.into_inner()) = Some(Arc::new(eis));
             }
             Err(error) => warn!(%error, "could not start the EIS injector"),
         }
@@ -503,24 +463,23 @@ impl InputBackend for LinuxInput {
         self.shared.stop.store(true, Ordering::Relaxed);
         self.shared.wake();
         self.shared.release_pointer_buttons();
-        let eis = self
+        if let Some(mut cursor) = self
             .shared
-            .eis
+            .hidden_cursor
             .lock()
             .unwrap_or_else(|error| error.into_inner())
-            .take();
+            .take()
+        {
+            cursor.show();
+        }
+        let eis = self.shared.eis.lock().unwrap_or_else(|error| error.into_inner()).take();
         drop(eis);
         self.shared.eis_handover.store(false, Ordering::Release);
         let on_thread = ON_CAPTURE_THREAD.with(|flag| flag.get());
         if on_thread {
             return;
         }
-        if let Some(thread) = self
-            .thread
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .take()
-        {
+        if let Some(thread) = self.thread.lock().unwrap_or_else(|error| error.into_inner()).take() {
             let _ = thread.join();
         }
         if let Some(injector) = self
@@ -539,6 +498,28 @@ impl InputBackend for LinuxInput {
     }
 
     fn set_mode(&self, mode: CaptureMode) -> Result<(), InputError> {
+        {
+            let mut hidden = self
+                .shared
+                .hidden_cursor
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            match mode {
+                CaptureMode::Remote { .. } => {
+                    if hidden.is_none() {
+                        match cursor_hide::HiddenCursor::hide() {
+                            Ok(cursor) => *hidden = Some(cursor),
+                            Err(error) => tracing::warn!(%error, "could not hide the local cursor"),
+                        }
+                    }
+                }
+                CaptureMode::Local => {
+                    if let Some(mut cursor) = hidden.take() {
+                        cursor.show();
+                    }
+                }
+            }
+        }
         *self.shared.mode.lock().unwrap_or_else(|error| error.into_inner()) = mode;
         self.shared.wake();
         Ok(())
@@ -568,8 +549,7 @@ impl InputBackend for LinuxInput {
                 self.shared.pointer_button(keymap::button_code(*button), *pressed);
             }
             InjectEvent::Scroll { dx, dy, unit, .. } => {
-                self.shared
-                    .pointer_scroll(*dx, *dy, matches!(unit, ScrollUnit::Pixel));
+                self.shared.pointer_scroll(*dx, *dy, matches!(unit, ScrollUnit::Pixel));
             }
             InjectEvent::TouchpadScroll { dx, dy, .. } => {
                 self.shared.pointer_scroll(*dx, *dy, true);
@@ -587,10 +567,7 @@ impl InputBackend for LinuxInput {
                 }
             }
             InjectEvent::Volume {
-                code,
-                pressed,
-                repeat,
-                ..
+                code, pressed, repeat, ..
             } => {
                 if let Some(linux) = keymap::to_linux(*code)
                     && let Some(injector) = self
@@ -603,9 +580,28 @@ impl InputBackend for LinuxInput {
                     injector.key(linux, *pressed, *repeat).map_err(platform_error)?;
                 }
             }
-            InjectEvent::Gesture(_) | InjectEvent::TouchpadContacts(_) => {}
+            InjectEvent::TouchpadContacts(frame) => {
+                if let Some(injector) = self
+                    .shared
+                    .injector
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner())
+                    .as_mut()
+                {
+                    injector.touchpad_frame(frame).map_err(platform_error)?;
+                }
+            }
+            InjectEvent::Gesture(_) => {}
         }
         Ok(())
+    }
+
+    fn touchpad_contacts(&self) -> Option<u8> {
+        let injector = self.shared.injector.lock().unwrap_or_else(|error| error.into_inner());
+        injector
+            .as_ref()
+            .filter(|injector| injector.touchpad_available())
+            .map(|_| oink_foundation::contacts::MAX_CONTACTS as u8)
     }
 
     fn cursor_position(&self) -> Result<Point, InputError> {
@@ -689,9 +685,7 @@ impl InputBackend for LinuxInput {
         }
     }
 
-    fn display_power_observation(
-        &self,
-    ) -> Result<Box<dyn crate::display_power::Observation>, InputError> {
+    fn display_power_observation(&self) -> Result<Box<dyn crate::display_power::Observation>, InputError> {
         Ok(Box::new(crate::display_power::Monitor::new()?))
     }
 }
@@ -707,6 +701,8 @@ struct SourceDevice {
     keyboard: bool,
     mouse: bool,
     touchpad: bool,
+    /// Stable nonzero identifier for contact samples from this device.
+    touch_id: u32,
     grabbed: bool,
     /// Pending relative motion since the last SYN_REPORT.
     motion: Point,
@@ -723,6 +719,9 @@ struct SourceDevice {
 #[derive(Default)]
 struct Touchpad {
     slots: BTreeMap<i32, (f64, f64)>,
+    /// Slot → kernel tracking id. Tracking ids distinguish a new touch from a
+    /// continuation when the kernel reuses the same slot.
+    tracking: BTreeMap<i32, u32>,
     slot: i32,
     last_x: Option<f64>,
     last_y: Option<f64>,
@@ -732,10 +731,25 @@ struct Touchpad {
     tap_start: Option<Instant>,
     tap_origin: (f64, f64),
     tap_moved: f64,
-    contacts: usize,
+    /// Raw axis window, used to normalize contact samples onto the wire.
+    min_x: f64,
+    min_y: f64,
+    span_x: f64,
+    span_y: f64,
+    /// Contacts in the last frame sent to the wire (0 = no frame open).
+    sent: usize,
 }
 
 impl Touchpad {
+    /// Whether this flush must emit a contact frame: multi-finger motion, the
+    /// transition from several fingers down to one (the target must end the
+    /// finger that lifted), or the final lift that closes the open frame.
+    /// Steady single-finger motion stays on the pointer path.
+    fn should_forward(&self) -> bool {
+        let contacts = self.slots.len();
+        contacts >= 2 || (self.sent > 0 && contacts < self.sent)
+    }
+
     fn reset_motion(&mut self) {
         self.last_x = None;
         self.last_y = None;
@@ -758,6 +772,39 @@ impl Touchpad {
     fn primary(&self) -> Option<(f64, f64)> {
         self.slots.values().next().copied()
     }
+
+    /// Snapshot of touching contacts, normalized to the wire's integer
+    /// reference surface. Contact ids are slot-based, so they stay stable for
+    /// the lifetime of a touch and never collide with the zero id.
+    fn sample(&self, device: u32, time_us: u64) -> oink_foundation::contacts::Sample {
+        use oink_foundation::contacts::{Contact, MAX_CONTACTS, Sample, Surface};
+        const EXTENT: u32 = 65_535;
+        let span_x = if self.span_x > 0.0 { self.span_x } else { 1.0 };
+        let span_y = if self.span_y > 0.0 { self.span_y } else { 1.0 };
+        let surface = Surface {
+            width: EXTENT,
+            height: EXTENT,
+        };
+        let mut sample = Sample {
+            device,
+            time_us,
+            surface,
+            ..Default::default()
+        };
+        for (slot, (x, y)) in self.slots.iter().take(MAX_CONTACTS) {
+            let px = ((x - self.min_x) / span_x * f64::from(EXTENT)).clamp(0.0, f64::from(EXTENT)) as i32;
+            let py = ((y - self.min_y) / span_y * f64::from(EXTENT)).clamp(0.0, f64::from(EXTENT)) as i32;
+            let id = self
+                .tracking
+                .get(slot)
+                // Zero is not a valid contact id; wrap-around must not create it.
+                .map(|tracking| tracking.wrapping_add(1).max(1))
+                .unwrap_or_else(|| u32::try_from(*slot).unwrap_or(0) + 1);
+            sample.contacts[usize::from(sample.len)] = Contact { id, x: px, y: py };
+            sample.len += 1;
+        }
+        sample
+    }
 }
 
 impl SourceDevice {
@@ -774,19 +821,14 @@ impl SourceDevice {
             return None;
         }
         let keys = device.supported_keys();
-        let keyboard = keys.is_some_and(|keys| {
-            keymap::looks_like_keyboard(keys) || keymap::looks_like_media(keys)
-        });
+        let keyboard = keys.is_some_and(|keys| keymap::looks_like_keyboard(keys) || keymap::looks_like_media(keys));
         let relative = device.supported_relative_axes();
-        let mouse = relative.is_some_and(|axes| {
-            axes.contains(RelativeAxisCode::REL_X) && axes.contains(RelativeAxisCode::REL_Y)
-        });
+        let mouse = relative
+            .is_some_and(|axes| axes.contains(RelativeAxisCode::REL_X) && axes.contains(RelativeAxisCode::REL_Y));
         let hi_res_wheel = relative.is_some_and(|axes| axes.contains(RelativeAxisCode::REL_WHEEL_HI_RES));
-        let hi_res_hwheel =
-            relative.is_some_and(|axes| axes.contains(RelativeAxisCode::REL_HWHEEL_HI_RES));
+        let hi_res_hwheel = relative.is_some_and(|axes| axes.contains(RelativeAxisCode::REL_HWHEEL_HI_RES));
         let touchpad = device.supported_absolute_axes().is_some_and(|axes| {
-            axes.contains(AbsoluteAxisCode::ABS_MT_POSITION_X)
-                && axes.contains(AbsoluteAxisCode::ABS_MT_POSITION_Y)
+            axes.contains(AbsoluteAxisCode::ABS_MT_POSITION_X) && axes.contains(AbsoluteAxisCode::ABS_MT_POSITION_Y)
         });
         if !keyboard && !mouse && !touchpad {
             return None;
@@ -800,8 +842,12 @@ impl SourceDevice {
                 }
                 if axis == AbsoluteAxisCode::ABS_MT_POSITION_X {
                     touch.scale_x = 1920.0 / span;
+                    touch.min_x = f64::from(info.minimum());
+                    touch.span_x = span;
                 } else if axis == AbsoluteAxisCode::ABS_MT_POSITION_Y {
                     touch.scale_y = 1080.0 / span;
+                    touch.min_y = f64::from(info.minimum());
+                    touch.span_y = span;
                 }
             }
         }
@@ -811,6 +857,12 @@ impl SourceDevice {
         if touch.scale_y <= 0.0 {
             touch.scale_y = 0.2;
         }
+        let touch_id = {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            path.hash(&mut hasher);
+            (hasher.finish() as u32) | 1
+        };
         Some(Self {
             path,
             device,
@@ -818,6 +870,7 @@ impl SourceDevice {
             keyboard,
             mouse,
             touchpad,
+            touch_id,
             grabbed: false,
             motion: Point::default(),
             wheel: Point::default(),
@@ -1089,18 +1142,10 @@ fn handle_event(source: &mut SourceDevice, event: &evdev::InputEvent, shared: &S
                 code if code == RelativeAxisCode::REL_Y.0 => source.motion.y += value,
                 // High-resolution devices report the same movement twice: the
                 // kernel synthesizes a legacy notch next to the fine delta.
-                code if code == RelativeAxisCode::REL_WHEEL.0 && !source.hi_res_wheel => {
-                    source.wheel.y += value
-                }
-                code if code == RelativeAxisCode::REL_HWHEEL.0 && !source.hi_res_hwheel => {
-                    source.wheel.x -= value
-                }
-                code if code == RelativeAxisCode::REL_WHEEL_HI_RES.0 => {
-                    source.wheel_hi.y += value / 120.0
-                }
-                code if code == RelativeAxisCode::REL_HWHEEL_HI_RES.0 => {
-                    source.wheel_hi.x -= value / 120.0
-                }
+                code if code == RelativeAxisCode::REL_WHEEL.0 && !source.hi_res_wheel => source.wheel.y += value,
+                code if code == RelativeAxisCode::REL_HWHEEL.0 && !source.hi_res_hwheel => source.wheel.x -= value,
+                code if code == RelativeAxisCode::REL_WHEEL_HI_RES.0 => source.wheel_hi.y += value / 120.0,
+                code if code == RelativeAxisCode::REL_HWHEEL_HI_RES.0 => source.wheel_hi.x -= value / 120.0,
                 _ => {}
             }
         }
@@ -1116,8 +1161,10 @@ fn handle_event(source: &mut SourceDevice, event: &evdev::InputEvent, shared: &S
                 code if code == AbsoluteAxisCode::ABS_MT_TRACKING_ID.0 => {
                     if value < 0.0 {
                         source.touch.slots.remove(&source.touch.slot);
+                        source.touch.tracking.remove(&source.touch.slot);
                     } else {
                         source.touch.slots.entry(source.touch.slot).or_insert((0.0, 0.0));
+                        source.touch.tracking.insert(source.touch.slot, value as u32);
                     }
                 }
                 code if code == AbsoluteAxisCode::ABS_MT_POSITION_X.0 => {
@@ -1199,6 +1246,23 @@ fn touchpad_flush(source: &mut SourceDevice, shared: &Shared) {
     );
     let contacts = source.touch.slots.len();
     let now = Instant::now();
+    // Multi-finger touches are forwarded as raw contacts so the target runs
+    // its own recognizers (scroll, pinch, rotate, swipes). Single-finger moves
+    // stay on the pointer path. The transition to one finger and the final
+    // lift still emit a frame so the target never keeps a released contact.
+    if source.touch.should_forward() {
+        let time_us = monotonic_us(shared.origin);
+        let sample = source.touch.sample(source.touch_id, time_us);
+        source.touch.sent = usize::from(sample.len);
+        let captured = CapturedEvent {
+            physical: true,
+            event: oink_foundation::input::InputEvent::TouchpadSample(sample),
+            source: SourceKind::Touchpad,
+            time_us,
+            cursor: Some(shared.cursor()),
+        };
+        dispatch(shared, captured, source.grabbed);
+    }
     if contacts == 0 {
         // Finger lift: complete a tap only while the touchpad is grabbed, since
         // the compositor otherwise owns tap-to-click locally.
@@ -1225,37 +1289,37 @@ fn touchpad_flush(source: &mut SourceDevice, shared: &Shared) {
         source.touch.reset_motion();
         return;
     }
-    if source.touch.tap_start.is_none() {
-        if let Some((x, y)) = source.touch.primary() {
-            source.touch.tap_start = Some(now);
-            source.touch.tap_origin = (x, y);
-            source.touch.tap_moved = 0.0;
-        }
+    if source.touch.tap_start.is_none()
+        && let Some((x, y)) = source.touch.primary()
+    {
+        source.touch.tap_start = Some(now);
+        source.touch.tap_origin = (x, y);
+        source.touch.tap_moved = 0.0;
     }
     let gain = TOUCHPAD_GAIN;
-    if contacts == 1 {
-        if let Some((x, y)) = source.touch.primary() {
-            if let (Some(lx), Some(ly)) = (source.touch.last_x, source.touch.last_y) {
-                let dx = (x - lx) * source.touch.scale_x * gain;
-                let dy = (y - ly) * source.touch.scale_y * gain;
-                source.touch.tap_moved += (x - source.touch.tap_origin.0).hypot(y - source.touch.tap_origin.1);
-                if dx != 0.0 || dy != 0.0 {
-                    let current = shared.cursor();
-                    let next = shared.set_cursor(Point::new(current.x + dx, current.y + dy));
-                    let captured = CapturedEvent {
-                        physical: true,
-                        event: oink_foundation::input::InputEvent::PointerDelta { dx, dy },
-                        source: SourceKind::Touchpad,
-                        time_us: monotonic_us(shared.origin),
-                        cursor: Some(next),
-                    };
-                    dispatch(shared, captured, source.grabbed);
-                }
+    if contacts == 1
+        && let Some((x, y)) = source.touch.primary()
+    {
+        if let (Some(lx), Some(ly)) = (source.touch.last_x, source.touch.last_y) {
+            let dx = (x - lx) * source.touch.scale_x * gain;
+            let dy = (y - ly) * source.touch.scale_y * gain;
+            source.touch.tap_moved += (x - source.touch.tap_origin.0).hypot(y - source.touch.tap_origin.1);
+            if dx != 0.0 || dy != 0.0 {
+                let current = shared.cursor();
+                let next = shared.set_cursor(Point::new(current.x + dx, current.y + dy));
+                let captured = CapturedEvent {
+                    physical: true,
+                    event: oink_foundation::input::InputEvent::PointerDelta { dx, dy },
+                    source: SourceKind::Touchpad,
+                    time_us: monotonic_us(shared.origin),
+                    cursor: Some(next),
+                };
+                dispatch(shared, captured, source.grabbed);
             }
-            source.touch.last_x = Some(x);
-            source.touch.last_y = Some(y);
-            source.touch.last_average_y = None;
         }
+        source.touch.last_x = Some(x);
+        source.touch.last_y = Some(y);
+        source.touch.last_average_y = None;
     } else {
         if let Some((x, y)) = source.touch.average() {
             if let Some(last) = source.touch.last_average_y {
@@ -1286,9 +1350,85 @@ fn touchpad_flush(source: &mut SourceDevice, shared: &Shared) {
     }
 }
 
+/// Whether HID usage `code` has a Linux key code the injector can emit.
+pub(crate) fn native_key_supported(code: crate::KeyCode) -> bool {
+    keymap::to_linux(code).is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn contact_samples_normalize_the_raw_axis_window() {
+        let mut touch = Touchpad {
+            min_x: 100.0,
+            span_x: 1000.0,
+            min_y: 200.0,
+            span_y: 500.0,
+            ..Default::default()
+        };
+        touch.slots.insert(0, (600.0, 200.0));
+        touch.slots.insert(2, (100.0, 700.0));
+        let sample = touch.sample(9, 5);
+        assert!(sample.valid());
+        assert_eq!(sample.len, 2);
+        assert_eq!(sample.points()[0].id, 1);
+        assert_eq!(sample.points()[0].x, 32_767);
+        assert_eq!(sample.points()[0].y, 0);
+        assert_eq!(sample.points()[1].id, 3);
+        assert_eq!(sample.points()[1].x, 0);
+        assert_eq!(sample.points()[1].y, 65_535);
+    }
+
+    #[test]
+    fn tracking_ids_distinguish_a_reused_slot_contact() {
+        let mut touch = Touchpad {
+            span_x: 65_535.0,
+            span_y: 65_535.0,
+            ..Default::default()
+        };
+        touch.slots.insert(0, (100.0, 100.0));
+        touch.tracking.insert(0, 7);
+        assert_eq!(touch.sample(1, 0).points()[0].id, 8);
+        touch.tracking.insert(0, 9);
+        assert_eq!(touch.sample(1, 0).points()[0].id, 10);
+        // A kernel tracking id at the top of the range must not yield id 0.
+        touch.tracking.insert(0, u32::MAX);
+        assert_eq!(touch.sample(1, 0).points()[0].id, 1);
+    }
+
+    #[test]
+    fn a_lifted_touchpad_still_produces_a_valid_empty_sample() {
+        let touch = Touchpad::default();
+        let sample = touch.sample(1, 0);
+        assert!(sample.valid());
+        assert_eq!(sample.len, 0);
+        assert_eq!(sample.surface.width, 65_535);
+    }
+
+    #[test]
+    fn contact_frames_open_and_close_across_finger_count_changes() {
+        let mut touch = Touchpad::default();
+        // One finger is the pointer path, never contact frames.
+        touch.slots.insert(0, (0.0, 0.0));
+        assert!(!touch.should_forward());
+        // Two fingers start forwarding raw contacts.
+        touch.slots.insert(1, (1.0, 1.0));
+        assert!(touch.should_forward());
+        touch.sent = 2;
+        // Dropping to one finger must end the lifted contact exactly once.
+        touch.slots.remove(&1);
+        assert!(touch.should_forward());
+        touch.sent = 1;
+        // Steady single-finger motion stays off the contact path.
+        assert!(!touch.should_forward());
+        // Lifting the last finger must close the frame the target saw.
+        touch.slots.clear();
+        assert!(touch.should_forward());
+        touch.sent = 0;
+        assert!(!touch.should_forward());
+    }
 
     #[test]
     fn clamps_to_nearest_display() {
@@ -1297,15 +1437,13 @@ mod tests {
             Rect::new(1920.0, 0.0, 2560.0, 1440.0),
         ];
         assert_eq!(clamp_to(&displays, Point::new(-40.0, 500.0)), Point::new(0.0, 500.0));
-        assert_eq!(clamp_to(&displays, Point::new(2000.0, 300.0)), Point::new(2000.0, 300.0));
+        assert_eq!(
+            clamp_to(&displays, Point::new(2000.0, 300.0)),
+            Point::new(2000.0, 300.0)
+        );
         assert_eq!(
             clamp_to(&displays, Point::new(5000.0, 5000.0)),
             Point::new(4480.0, 1440.0)
         );
     }
-}
-
-/// Whether HID usage `code` has a Linux key code the injector can emit.
-pub(crate) fn native_key_supported(code: crate::KeyCode) -> bool {
-    keymap::to_linux(code).is_some()
 }

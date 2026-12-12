@@ -1,3 +1,6 @@
+// Local package staging/installation is a macOS/Windows update contract.
+#![cfg_attr(target_os = "linux", allow(dead_code, unused_mut))]
+
 use super::*;
 use std::path::PathBuf;
 #[derive(Debug)]

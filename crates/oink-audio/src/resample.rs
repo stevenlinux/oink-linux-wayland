@@ -3,6 +3,10 @@
 //! Larger downsampling ratios scale its support to preserve the audible passband.
 //! Tables are prepared off the audio thread. Adjacent phases are interpolated
 //! to avoid phase-quantisation distortion as asynchronous clocks move.
+
+// Linux 的采集是固定的 48 kHz 浮点流，只有 macOS 采集需要 StereoResampler；
+// 这些辅助在 Linux lib 构建里没有调用者，别让 -D warnings 把它当缺陷。
+#![cfg_attr(target_os = "linux", allow(dead_code))]
 const TAPS: usize = 96;
 const PHASES: usize = 1024;
 

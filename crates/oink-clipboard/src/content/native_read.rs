@@ -93,10 +93,12 @@ pub(crate) fn remote_read() -> Option<Rc<Read>> {
     })
 }
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub(crate) struct Callback {
     read: Rc<Read>,
     previous: Option<Rc<Read>>,
 }
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 impl Callback {
     pub(crate) fn begin() -> Self {
         let read = Rc::new(Read {

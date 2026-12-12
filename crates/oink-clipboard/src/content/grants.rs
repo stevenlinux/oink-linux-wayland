@@ -682,7 +682,7 @@ impl SourceGrants {
             let mut classify = || -> io::Result<_> {
                 let path = source.location.resolve()?;
                 let item = batch
-                    .capture(&path, vec![source.entry.name.clone()], &source.location.followed)?
+                    .capture(&path, vec![source.entry.name.clone()], &source.location.followed, true)?
                     .ok_or_else(|| unavailable(Unavailable::Unsupported))?;
                 let mut entry = local::entry(source.entry.id, None, source.entry.name.clone(), &item.fingerprint)?;
                 if let Some(target) = item.link {
@@ -1046,7 +1046,16 @@ fn resolve(grant: &Grant, id: NodeId) -> io::Result<(PathBuf, local::Fingerprint
         }
         return Ok((path, node.location.fingerprint.clone()));
     }
-    let path = node.location.resolve()?;
+    let path = match node.location.resolve() {
+        Ok(path) => path,
+        // A non-root node that vanished from a still-present root was moved
+        // outside the granted tree or deleted; report it as a scope failure
+        // rather than a generic missing item.
+        Err(error) if id.0 != node.root && error.kind() == io::ErrorKind::NotFound => {
+            return Err(unavailable(Unavailable::Permission));
+        }
+        Err(error) => return Err(error),
+    };
     let root = &grant.nodes[&node.root];
     let root_path = match node.location.followed.last() {
         Some(guard) => guard.target().to_path_buf(),
@@ -1184,7 +1193,7 @@ impl Namespace for Context {
             }
             let mut child_path = logical.clone();
             child_path.push(name.clone());
-            let item = match grant.batch.capture(&path, child_path, &inherited) {
+            let item = match grant.batch.capture(&path, child_path, &inherited, false) {
                 Ok(Some(item)) => item,
                 Ok(None) => continue,
                 Err(error) => {

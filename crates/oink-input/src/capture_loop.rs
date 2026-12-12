@@ -142,6 +142,7 @@ pub(crate) fn poll(now: Instant) -> (Option<Instant>, bool) {
     })
 }
 
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn capture_requested() -> bool {
     OWNER.with(|slot| {
         slot.borrow()
@@ -151,9 +152,11 @@ pub(crate) fn capture_requested() -> bool {
     })
 }
 
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn paused_hotkey() -> Option<ResumeHotkey> {
     OWNER.with(|slot| slot.borrow().as_ref().and_then(|owner| owner.paused_hotkey()))
 }
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn resume_hotkey() {
     OWNER.with(|slot| {
         if let Some(owner) = slot.borrow_mut().as_mut() {
@@ -189,6 +192,7 @@ thread_local! { static MOUSE_DISABLED: std::cell::Cell<bool> = const { std::cell
 /// here is the owner's answer for the previous event on this thread. A
 /// callback nested in the busy owner (see `event`) uses it: the guard is a
 /// user setting, unchanged by the routing work that caused the nesting.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn mouse_disabled() -> bool {
     OWNER.with(|slot| match slot.try_borrow() {
         Ok(owner) => {
@@ -199,6 +203,7 @@ pub(crate) fn mouse_disabled() -> bool {
         Err(_) => MOUSE_DISABLED.get(),
     })
 }
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn keyboard_disabled() -> bool {
     OWNER.with(|slot| slot.borrow().as_ref().is_some_and(|owner| owner.keyboard_disabled()))
 }
@@ -223,6 +228,7 @@ pub(crate) fn keyboard_guard_suspended() -> bool {
     })
 }
 
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn keyboard_key_blocked(code: Option<crate::KeyCode>) -> bool {
     OWNER.with(|slot| {
         slot.borrow()

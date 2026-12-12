@@ -79,6 +79,8 @@ export const api = {
   clipboardSettings: () => call<T.ClipboardSettings>("clipboard_settings"),
   setClipboardSettings: (settings: Partial<T.ClipboardSettings>) => call<null>("set_clipboard_settings", { settings }),
   clipboardActivity: () => call<T.ClipActivity[]>("clipboard_activity"),
+  /** 文件传送区：把拖入的文件发布成本地剪贴板（Linux）。 */
+  sendFiles: (paths: string[]) => call<null>("send_files", { paths }),
 
   fileProviderStatus: () => call<T.FileProviderStatus>("file_provider_status"),
 

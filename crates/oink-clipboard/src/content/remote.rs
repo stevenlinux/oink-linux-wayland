@@ -149,7 +149,10 @@ impl Remote {
         let mut inventory =
             crate::wire::local_inventory(&wire_inventory).map_err(|_| unavailable(Unavailable::InvalidData))?;
         inventory.validate().map_err(unavailable)?;
-        if target == ClipPlatform::Windows {
+        // A portable-only receiver (Unknown) still binds file items to the
+        // offered roots exactly like Windows does; only the negotiation
+        // contract differs, not the namespace bookkeeping.
+        if matches!(target, ClipPlatform::Windows | ClipPlatform::Unknown) {
             let roots = inventory
                 .roots
                 .iter()
@@ -576,12 +579,20 @@ impl Remote {
             if self.0.cancelled.load(Ordering::Acquire) {
                 return Err(unavailable(Unavailable::Cancelled));
             }
-            let rep = self
-                .0
-                .inventory
-                .wanted(self.0.target)
-                .find(|r| r.id == id)
-                .ok_or_else(|| unavailable(Unavailable::Unsupported))?;
+            let rep = match self.0.inventory.wanted(self.0.target).find(|r| r.id == id) {
+                Some(rep) => rep,
+                // An unknown target has no native contract; any decoded
+                // representation is portable-eligible.
+                None if self.0.target == ClipPlatform::Unknown => self
+                    .0
+                    .inventory
+                    .items
+                    .iter()
+                    .flat_map(|item| item.representations.iter())
+                    .find(|rep| rep.id == id && rep.standard.is_some())
+                    .ok_or_else(|| unavailable(Unavailable::Unsupported))?,
+                None => return Err(unavailable(Unavailable::Unsupported)),
+            };
             if matches!(*self.0.demand.lock().unwrap(), Demand::Drop(_)) {
                 self.start_delivery();
             }

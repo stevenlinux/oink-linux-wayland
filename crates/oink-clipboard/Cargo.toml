@@ -47,6 +47,8 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 # Wayland clipboard: wlr/ext data-control watcher and background server.
 [target.'cfg(not(any(target_os = "macos", windows)))'.dependencies]
 wl-clipboard-rs = "0.9.5"
+# Linux has no native canonical-composition API; match macOS/Windows NFC device names.
+unicode-normalization = "0.1"
 
 [target.'cfg(windows)'.dependencies]
 # Shell's native .url serializer writes a bounded temporary file.

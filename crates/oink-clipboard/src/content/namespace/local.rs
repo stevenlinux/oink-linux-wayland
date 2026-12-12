@@ -187,7 +187,7 @@ impl Local {
         }
         // Followed top-level directories also become members of this batch.
         for (id, path, name) in prepared {
-            let captured = match batch.capture(&path, vec![name.clone()], &[]) {
+            let captured = match batch.capture(&path, vec![name.clone()], &[], true) {
                 Ok(Some(captured)) => captured,
                 Ok(None) => continue,
                 Err(error) => {
@@ -365,7 +365,7 @@ impl Namespace for Local {
                 self.valid()?;
                 let mut child_path = logical.clone();
                 child_path.push(name.clone());
-                let captured = match batch.capture(&path, child_path, &reference.followed) {
+                let captured = match batch.capture(&path, child_path, &reference.followed, false) {
                     Ok(Some(captured)) => captured,
                     Ok(None) => continue,
                     Err(error) => {

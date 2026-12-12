@@ -63,7 +63,7 @@ cat > "$appdir/oink.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Oink
-Comment=Share keyboard, mouse, clipboard and audio between computers
+Comment=Share keyboard, mouse, clipboard and files between computers
 Exec=oink
 Icon=oink
 Terminal=false

@@ -1,4 +1,8 @@
 //! Process-local snapshots: OS inspection never runs on an IPC reader's thread.
+
+// Microphone plugin inspection is native-only; Linux compiles the shared cache.
+#![cfg_attr(target_os = "linux", allow(dead_code))]
+
 use super::*;
 use std::sync::{Condvar, Mutex, OnceLock};
 

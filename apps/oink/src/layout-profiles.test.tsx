@@ -84,7 +84,7 @@ describe('current profile in the toolbar', () => {
     const group = within(tools).getByRole('group', { name: 'Layout' });
     expect(Array.from(group.querySelectorAll('button'), b => b.getAttribute('aria-label'))).toEqual(['Current layout: Default layout', 'New layout']);
     expect(Array.from(tools.querySelectorAll('button'), b => b.getAttribute('aria-label'))).toEqual(
-      ['Current layout: Default layout', 'New layout', 'Undo', 'Redo', 'Auto-compact']);
+      ['Current layout: Default layout', 'New layout', 'Undo', 'Redo', 'Auto-compact', 'Refresh layout']);
     expect(current().className).toContain('ok-btn--ghost');
     // No Save, Save as or dirty state any more.
     expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();

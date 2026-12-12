@@ -16,13 +16,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     use ashpd::desktop::{
         CreateSessionOptions, PersistMode,
-        remote_desktop::{
-            ConnectToEISOptions, DeviceType, RemoteDesktop, SelectDevicesOptions, StartOptions,
-        },
+        remote_desktop::{ConnectToEISOptions, DeviceType, RemoteDesktop, SelectDevicesOptions, StartOptions},
     };
     use futures_util::StreamExt;
-    use reis::event::{DeviceCapability, EiEvent};
     use reis::ei;
+    use reis::event::{DeviceCapability, EiEvent};
 
     let remote = RemoteDesktop::new().await?;
     println!(
@@ -54,8 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut sequence = 0u32;
     let mut ready = false;
     let started_at = Instant::now();
-    let mut moves = [(100.0, 100.0), (2100.0, 1300.0), (3000.0, 700.0), (1000.0, 500.0)]
-        .into_iter();
+    let mut moves = [(100.0, 100.0), (2100.0, 1300.0), (3000.0, 700.0), (1000.0, 500.0)].into_iter();
     let mut next_move = started_at + Duration::from_secs(2);
     let mut moved = false;
     while started_at.elapsed() < Duration::from_secs(20) {
@@ -135,11 +132,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(not(any(target_os = "macos", windows)))]
 fn monotonic_us() -> u64 {
+    let mut value = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     // SAFETY: CLOCK_MONOTONIC reads a kernel-owned timespec.
-    let mut value = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
     unsafe {
         libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut value);
     }

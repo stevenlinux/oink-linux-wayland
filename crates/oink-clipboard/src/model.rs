@@ -83,8 +83,9 @@ impl Inventory {
             })
         }));
         for rep in self.items.iter().flat_map(|item| &item.representations) {
-            if target != ClipPlatform::Unknown
-                && let RepresentationData::Promise(id, _) = rep.data
+            // A portable-only receiver (Unknown) resolves promises through the
+            // local file namespace like any other target platform.
+            if let RepresentationData::Promise(id, _) = rep.data
                 && seen.insert(id)
             {
                 roots.push(FileNode {

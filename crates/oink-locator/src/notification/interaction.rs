@@ -13,6 +13,7 @@ pub struct Feedback {
     pub toast_hovered: bool,
 }
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub(super) enum Input {
     Move(Point),
     Down(Point),
@@ -20,6 +21,7 @@ pub(super) enum Input {
     Leave,
 }
 #[derive(Debug, Default)]
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub(super) struct HitState {
     pub id: u64,
     pub undo: Option<Rect>,
@@ -29,6 +31,7 @@ pub(super) struct HitState {
     toast_hovered: bool,
     mask: Option<Frame>,
 }
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 impl HitState {
     pub fn update(&mut self, id: u64, undo: Option<Rect>, interactive: bool) {
         if self.id != id || !interactive {

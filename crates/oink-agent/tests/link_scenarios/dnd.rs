@@ -576,6 +576,10 @@ async fn drop_drag(a: &Dev, b: &Dev, target: &Drag, source: &Drag) {
     common::watchdog::until("source native commit", || source.native.lock().unwrap().is_none()).await;
     assert!(source.calls.lock().unwrap().contains(&"commit"));
 }
+#[cfg_attr(
+    not(any(target_os = "macos", windows)),
+    ignore = "native DnD fixtures use UTI/CF_* representations; Linux uses portable MIME"
+)]
 #[test]
 fn complete_text_drag_crosses_edge_and_drops() {
     common::watchdog::run(
@@ -870,6 +874,10 @@ fn has_up(b: &Dev) -> bool {
     })
 }
 
+#[cfg_attr(
+    not(any(target_os = "macos", windows)),
+    ignore = "native DnD fixtures use UTI/CF_* representations; Linux uses portable MIME"
+)]
 #[test]
 fn fast_recross_waits_for_cancel_then_resumes_original_native_session() {
     common::watchdog::run(
@@ -1450,6 +1458,10 @@ async fn drag_released_without_a_drop_target_retires_scenario() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+#[cfg_attr(
+    not(any(target_os = "macos", windows)),
+    ignore = "native DnD fixtures use UTI/CF_* representations; Linux uses portable MIME"
+)]
 #[test]
 fn drag_crosses_two_edges_and_drops_on_third_device() {
     common::watchdog::run(

@@ -1,4 +1,9 @@
 //! Backend update owner; UI has only typed local commands and status events.
+
+// Package installation/reopen is implemented by the native update owners; the
+// Linux build keeps the shared status surface only.
+#![cfg_attr(target_os = "linux", allow(dead_code))]
+
 use crate::{
     api::{ApiError, ApiEvent, ApiResult},
     node::{Node, lock},

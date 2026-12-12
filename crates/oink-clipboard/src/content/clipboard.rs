@@ -1,4 +1,9 @@
 //! The current system clipboard, never a source-side content snapshot.
+
+// Descriptor-table publication is a Win32/macOS native contract; the Linux
+// backend drives the Wayland selection directly instead.
+#![cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+
 use super::*;
 use crate::model::{DirectoryCursor, DirectoryPage, FileNode, NodeId};
 use std::sync::atomic::{AtomicBool, Ordering};

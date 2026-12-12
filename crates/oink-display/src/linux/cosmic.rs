@@ -17,10 +17,7 @@
 //! Geometry is logical; mode values are physical pixels. Wayland transforms
 //! name the counter-clockwise rotation, so `"90"` becomes 270° clockwise.
 
-use oink_foundation::{
-    display::DisplayInfo,
-    geom::Rect,
-};
+use oink_foundation::{display::DisplayInfo, geom::Rect};
 
 use super::{builtin_connector, virtual_name};
 
@@ -95,12 +92,12 @@ impl Output {
             }
         } else if let Some(rest) = line.strip_prefix("xwayland_primary ") {
             self.primary = rest.trim() == "#true";
-        } else if let Some(rest) = line.strip_prefix("mode ") {
-            if rest.contains("current=#true") {
-                let n = numbers(rest);
-                if n.len() >= 2 {
-                    self.current_mode = Some((n[0], n[1]));
-                }
+        } else if let Some(rest) = line.strip_prefix("mode ")
+            && rest.contains("current=#true")
+        {
+            let n = numbers(rest);
+            if n.len() >= 2 {
+                self.current_mode = Some((n[0], n[1]));
             }
         }
     }
@@ -125,9 +122,7 @@ impl Output {
         } else {
             ((mode_w / scale).round().max(1.0), (mode_h / scale).round().max(1.0))
         };
-        let reference = self
-            .physical
-            .and_then(|(w, h)| super::reference_extent(w, h, rotation));
+        let reference = self.physical.and_then(|(w, h)| super::reference_extent(w, h, rotation));
         let is_builtin = builtin_connector(&self.connector);
         let is_virtual = virtual_name(&self.connector);
         let model = self.model.trim();
@@ -173,10 +168,10 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<DisplayInfo>, String> {
                 depth += 1;
             } else if trimmed == "}" {
                 depth -= 1;
-                if depth <= 0 {
-                    if let Some(finished) = current.take().and_then(Output::finish) {
-                        displays.push(finished);
-                    }
+                if depth <= 0
+                    && let Some(finished) = current.take().and_then(Output::finish)
+                {
+                    displays.push(finished);
                 }
             } else {
                 output.parse_line(trimmed);

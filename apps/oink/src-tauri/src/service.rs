@@ -1,5 +1,10 @@
 //! The UI starts the Windows backend once, then follows one IPC subscription.
 //! Ending that subscription ends the UI; this module never restarts a crashed backend.
+
+// The service lifecycle is a Windows contract; Linux keeps the shared argument
+// parsing and the checks used by the tray entry point.
+#![cfg_attr(target_os = "linux", allow(dead_code))]
+
 use oink_agent::ipc::ServiceInfo;
 use oink_agent::remote::{EventsEnd, RemoteApi};
 use std::path::Path;

@@ -371,8 +371,7 @@ fn install_linux_input_permissions() -> ApiResult<()> {
         message: error.to_string(),
     })?;
     if status.success()
-        && std::fs::read_to_string("/etc/udev/rules.d/71-oink-input.rules")
-            .is_ok_and(|text| text.contains("uaccess"))
+        && std::fs::read_to_string("/etc/udev/rules.d/71-oink-input.rules").is_ok_and(|text| text.contains("uaccess"))
     {
         Ok(())
     } else {
@@ -1636,6 +1635,20 @@ impl AgentApi for Node {
             .fetch_files();
         Ok(())
     }
+    fn send_files(&self, paths: Vec<String>) -> ApiResult<()> {
+        #[cfg(not(any(target_os = "macos", windows)))]
+        {
+            let paths: Vec<std::path::PathBuf> = paths.into_iter().map(std::path::PathBuf::from).collect();
+            oink_clipboard::publish_files(&paths).map_err(|message| ApiError::InvalidArgument { message })
+        }
+        #[cfg(any(target_os = "macos", windows))]
+        {
+            let _ = paths;
+            Err(ApiError::Unavailable {
+                message: "文件传送区只在 Linux 上可用".into(),
+            })
+        }
+    }
     fn cancel_clipboard_files(&self) -> ApiResult<()> {
         self.clipboard()
             .ok_or_else(|| ApiError::Unavailable {
@@ -1841,6 +1854,13 @@ impl AgentApi for Node {
     }
 
     fn request_permission(&self, kind: PermissionKind) -> ApiResult<()> {
+        // Linux input permissions have no settings pane: granting them means
+        // installing the udev rule through pkexec, which the open path already
+        // does. Check this before the settings-target rejection below.
+        #[cfg(not(any(target_os = "macos", windows)))]
+        if matches!(kind, PermissionKind::Accessibility | PermissionKind::InputMonitoring) {
+            return self.open_permission_settings(kind);
+        }
         let (os, major) = local_permission_platform();
         if permission_settings_target(kind, os, major).is_none() {
             return Err(ApiError::Unsupported {
@@ -2337,6 +2357,19 @@ mod permission_tests {
                 SystemService,
             ] {
                 if permission_settings_target(kind, os, major).is_none() {
+                    // Linux has no settings pane for device nodes: the input
+                    // permissions are granted by installing a udev rule through
+                    // pkexec, so they are handled instead of Unsupported.
+                    #[cfg(not(any(target_os = "macos", windows)))]
+                    if matches!(kind, Accessibility | InputMonitoring) {
+                        for request in [
+                            Request::RequestPermission { kind },
+                            Request::OpenPermissionSettings { kind },
+                        ] {
+                            assert!(!matches!(dispatch(&node, request), Err(ApiError::Unsupported { .. })));
+                        }
+                        continue;
+                    }
                     for request in [
                         Request::RequestPermission { kind },
                         Request::OpenPermissionSettings { kind },

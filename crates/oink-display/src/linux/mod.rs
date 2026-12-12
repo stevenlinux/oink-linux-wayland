@@ -24,7 +24,7 @@ use oink_foundation::display::DisplayInfo;
 
 use crate::{
     ChangeHandler, DisplayBackend, DisplayError,
-    arrangement::{NativeConfiguration, NativeOrigin},
+    arrangement::{ArrangementError, NativeConfiguration, NativeOrigin},
 };
 
 /// How often the watcher re-reads the compositor configuration.
@@ -43,7 +43,9 @@ struct Source {
 /// every installed backend remains a fallback because a user may run a nested
 /// compositor or a non-default shell.
 fn sources() -> Vec<Source> {
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     let mut sources = Vec::new();
     let mut push = |source: Source| {
         if !sources.iter().any(|s: &Source| s.program == source.program) {
@@ -181,6 +183,18 @@ impl DisplayBackend for Backend {
         enumerate()
     }
 
+    fn native_configuration(&self) -> Result<NativeConfiguration, DisplayError> {
+        kscreen_configuration()
+    }
+
+    fn apply_native_origins(
+        &self,
+        expected: &NativeConfiguration,
+        origins: &[NativeOrigin],
+    ) -> Result<NativeConfiguration, DisplayError> {
+        apply_origins(expected, origins)
+    }
+
     fn watch(&self, on_change: ChangeHandler) -> Result<(), DisplayError> {
         self.handlers
             .lock()
@@ -208,10 +222,7 @@ impl DisplayBackend for Backend {
                         };
                         if previous.as_ref() != Some(&current) {
                             previous = Some(current);
-                            let callbacks: Vec<_> = handlers
-                                .lock()
-                                .unwrap_or_else(|error| error.into_inner())
-                                .clone();
+                            let callbacks: Vec<_> = handlers.lock().unwrap_or_else(|error| error.into_inner()).clone();
                             for callback in callbacks {
                                 callback();
                             }
@@ -226,14 +237,113 @@ impl DisplayBackend for Backend {
         }
         Ok(())
     }
+}
 
-    // Native rearrangement is intentionally unsupported: Linux desktop
-    // configuration belongs to the compositor's own settings UI.
-    fn apply_native_origins(
-        &self,
-        _expected: &NativeConfiguration,
-        _origins: &[NativeOrigin],
-    ) -> Result<NativeConfiguration, DisplayError> {
-        Err(DisplayError::Unsupported)
+/// KDE native layout baseline from `kscreen-doctor -j`. Missing tooling means
+/// a non-KDE desktop; a present-but-failing tool is a real platform error.
+fn kscreen_configuration() -> Result<NativeConfiguration, DisplayError> {
+    let output = match std::process::Command::new("kscreen-doctor").args(["-j"]).output() {
+        Ok(output) => output,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(DisplayError::Unsupported);
+        }
+        Err(error) => return Err(DisplayError::Platform(format!("kscreen-doctor: {error}"))),
+    };
+    if !output.status.success() {
+        return Err(DisplayError::Platform(format!(
+            "kscreen-doctor exited {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    kde::native(&output.stdout).map_err(DisplayError::Platform)
+}
+
+/// One atomic `output.<name>.position.<x>,<y>` argument. Output names are
+/// compositor-provided, so anything outside the plain connector alphabet is
+/// rejected instead of becoming part of the kscreen-doctor expression.
+fn position_argument(key: &str, x: f64, y: f64) -> Option<String> {
+    let valid = !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+    valid.then(|| format!("output.{key}.position.{},{}", x as i64, y as i64))
+}
+
+fn structurally_same(a: &NativeConfiguration, b: &NativeConfiguration) -> bool {
+    a.displays.len() == b.displays.len()
+        && a.displays
+            .iter()
+            .zip(&b.displays)
+            .all(|(x, y)| x.key == y.key && x.mode == y.mode && x.primary == y.primary && x.mirror_of == y.mirror_of)
+}
+
+/// Origin-only KDE write through `kscreen-doctor`, which drives KScreen/KWin
+/// over D-Bus and behaves the same inside a Plasma Wayland session. Mirrored
+/// desktops are refused because a per-output position would break the clone
+/// group (macOS does the same). The compositor's own report is what gets
+/// published back to the caller.
+fn apply_origins(
+    expected: &NativeConfiguration,
+    origins: &[NativeOrigin],
+) -> Result<NativeConfiguration, DisplayError> {
+    let current = kscreen_configuration()?;
+    if &current != expected {
+        return Err(ArrangementError::Changed.into());
+    }
+    if current.displays.iter().any(|display| display.mirror_of.is_some()) {
+        return Err(DisplayError::Unsupported);
+    }
+    let target = current.with_origins(origins)?;
+    if target == current {
+        return Ok(current);
+    }
+    let args = target
+        .sources()
+        .map(|display| {
+            position_argument(&display.key, display.bounds.x, display.bounds.y)
+                .ok_or_else(|| DisplayError::Platform(format!("invalid KDE output name: {}", display.key)))
+        })
+        .collect::<Result<Vec<_>, DisplayError>>()?;
+    let output = std::process::Command::new("kscreen-doctor")
+        .args(&args)
+        .output()
+        .map_err(|error| DisplayError::Platform(format!("kscreen-doctor: {error}")))?;
+    if !output.status.success() {
+        return Err(DisplayError::Platform(format!(
+            "kscreen-doctor failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    // KScreen applies the request through KWin; allow a short settle window
+    // before publishing what the compositor actually reports.
+    let mut observed = kscreen_configuration()?;
+    for _ in 0..20 {
+        if structurally_same(&observed, &current) && observed == target {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        observed = kscreen_configuration()?;
+    }
+    if !structurally_same(&observed, &current) {
+        return Err(ArrangementError::Changed.into());
+    }
+    Ok(observed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn positions_outputs_with_only_plain_names() {
+        assert_eq!(
+            position_argument("HDMI-A-1", 0.0, 0.0).as_deref(),
+            Some("output.HDMI-A-1.position.0,0")
+        );
+        assert_eq!(
+            position_argument("DP-1", 1920.0, -120.0).as_deref(),
+            Some("output.DP-1.position.1920,-120")
+        );
+        assert!(position_argument("bad name", 0.0, 0.0).is_none());
+        assert!(position_argument("", 0.0, 0.0).is_none());
+        assert!(position_argument("../evil", 0.0, 0.0).is_none());
     }
 }

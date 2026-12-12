@@ -2109,6 +2109,9 @@ pub trait AgentApi: Send + Sync {
     fn clipboard_transfer(&self) -> ApiResult<Option<FileTransferStatus>>;
     fn fetch_clipboard_files(&self) -> ApiResult<()>;
     fn cancel_clipboard_files(&self) -> ApiResult<()>;
+    /// 把本地文件设为剪贴板（`text/uri-list`）；现有的剪贴板同步会像用户
+    /// 在文件管理器里复制一样，把它们送到对端。
+    fn send_files(&self, paths: Vec<String>) -> ApiResult<()>;
     /// Cached status; subscribing clients should also query once on connection/reconnection.
     fn file_provider_status(&self) -> ApiResult<FileProviderStatus>;
     /// Queue opening the hidden Oink root in Finder, never click the system Enable button.
@@ -2448,6 +2451,10 @@ pub enum Request {
     ClipboardTransfer,
     FetchClipboardFiles,
     CancelClipboardFiles,
+    /// 文件传送区：把拖入的文件发布成本地剪贴板（`text/uri-list`）。
+    SendFiles {
+        paths: Vec<String>,
+    },
     FileProviderStatus,
     OpenFileProviderEnable,
     Status,
@@ -2752,6 +2759,7 @@ pub fn dispatch<A: AgentApi + ?Sized>(api: &A, req: Request) -> ApiResult<Reply>
         R::ClipboardTransfer => api.clipboard_transfer().map(Reply::FileTransfer),
         R::FetchClipboardFiles => unit(api.fetch_clipboard_files()),
         R::CancelClipboardFiles => unit(api.cancel_clipboard_files()),
+        R::SendFiles { paths } => unit(api.send_files(paths)),
         R::FileProviderStatus => api.file_provider_status().map(Reply::FileProviderStatus),
         R::OpenFileProviderEnable => unit(api.open_file_provider_enable()),
         R::FileProviderPlaceholderPool => api

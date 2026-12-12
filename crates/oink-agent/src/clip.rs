@@ -776,10 +776,16 @@ impl Task {
             .id()
             .and_then(oink_clipboard::wire::local_offer_id)
             .map_err(|_| E::Unsupported)?;
+        // Linux has no native reconstruction contract (no UTI/CF_* namespaces): it
+        // must declare `Unknown` so negotiation selects the portable MIME
+        // contract. Claiming Windows here would route every Windows source
+        // through the native strict branch, which this port cannot satisfy.
         let target = if cfg!(target_os = "macos") {
             oink_foundation::clipboard::ClipPlatform::Mac
-        } else {
+        } else if cfg!(windows) {
             oink_foundation::clipboard::ClipPlatform::Windows
+        } else {
+            oink_foundation::clipboard::ClipPlatform::Unknown
         };
         let existing = self
             .shared
@@ -815,7 +821,18 @@ impl Task {
         };
         let provider = self.shared.receive_policy.provider(Arc::new(remote.clone()));
         let inventory = provider.inventory();
-        if inventory.wanted(target).next().is_none() && inventory.namespace_roots_for(target).is_empty() {
+        // `wanted(Unknown)` is empty by design; a portable-only receiver accepts
+        // every representation its own inventory can enumerate plus everything
+        // that carries a standard format.
+        let unknown = target == oink_foundation::clipboard::ClipPlatform::Unknown;
+        let has_exportable = inventory.wanted(target).next().is_some()
+            || (unknown && inventory.wanted(inventory.platform).next().is_some())
+            || (unknown
+                && inventory
+                    .items
+                    .iter()
+                    .any(|item| item.representations.iter().any(|rep| rep.standard.is_some())));
+        if !has_exportable && inventory.namespace_roots_for(target).is_empty() {
             return Err(E::Unsupported);
         }
         let (files, file_contents) = if inventory.namespace_roots_for(target).is_empty() {

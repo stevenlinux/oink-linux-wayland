@@ -96,6 +96,9 @@ impl Node {
                     .native_services
                     .then(oink_audio::power::Monitor::new)
                     .and_then(Result::ok);
+                // On Linux this is a unit guard; macOS/Windows carry native assertion
+                // state, so keep Default and silence only the unit-struct lint.
+                #[allow(clippy::default_constructed_unit_structs)]
                 let mut mirror_hold = oink_input::power::Hold::default();
                 let mut mirror_activity = None;
                 let mut mirror_error = None;

@@ -1,11 +1,13 @@
 fn main() {
     println!("cargo:rerun-if-env-changed=OINK_RELEASE_VERSION");
     println!("cargo:rerun-if-env-changed=OINK_RELEASE_BUILD");
-    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     // Linux builds the Tauri resources too; only the Windows native drop
-    // receiver and manifest are Windows-specific.
+    // receiver and manifest are Windows-specific, and only those targets read
+    // the OS variable (so it must not exist elsewhere or clippy flags it).
     #[cfg(not(any(target_os = "macos", windows)))]
     tauri_build::build();
+    #[cfg(any(target_os = "macos", windows))]
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     #[cfg(any(target_os = "macos", windows))]
     if target_os == "windows" {
         #[cfg(windows)]

@@ -9,6 +9,7 @@ struct GatedProvider {
     entered: Mutex<Option<oneshot::Sender<()>>>,
     release: Mutex<std::sync::mpsc::Receiver<()>>,
     after_publish: bool,
+    last: Mutex<Vec<String>>,
 }
 impl ClipboardBackend for GatedProvider {
     fn change_count(&self) -> u64 {
@@ -21,7 +22,9 @@ impl ClipboardBackend for GatedProvider {
         self.clipboard.capture(data)
     }
     fn write(&self, items: &[ClipData], sensitivity: oink_clipboard::Sensitivity) -> Result<u64, ClipboardError> {
-        self.clipboard.write(items, sensitivity)
+        let result = self.clipboard.write(items, sensitivity);
+        self.last.lock().unwrap().push(format!("write {items:?} => {result:?}"));
+        result
     }
     fn watch(&self, handler: ChangeHandler) -> Result<(), ClipboardError> {
         self.clipboard.watch(handler)
@@ -32,6 +35,7 @@ impl ClipboardBackend for GatedProvider {
         guard: content::ReaderGuard,
     ) -> Result<u64, ClipboardError> {
         if !self.after_publish && spec.file_contents.is_some() {
+            self.last.lock().unwrap().push("gated file refusal".into());
             if let Some(entered) = self.entered.lock().unwrap().take() {
                 let _ = entered.send(());
             }
@@ -39,6 +43,10 @@ impl ClipboardBackend for GatedProvider {
             return Err(ClipboardError::FileProviderUnavailable);
         }
         let result = self.clipboard.write_native_guarded(spec, guard);
+        self.last
+            .lock()
+            .unwrap()
+            .push(format!("native files={} => {result:?}", self.clipboard.items().len()));
         if self.after_publish
             && let Some(entered) = self.entered.lock().unwrap().take()
         {
@@ -91,15 +99,17 @@ async fn file_fetch_scenario(after_publish: bool, mixed: bool) {
         Some(source.clone()),
     )
     .await;
+    let provider = Arc::new(GatedProvider {
+        clipboard: target.clone(),
+        entered: Mutex::new(Some(entered)),
+        release: Mutex::new(gate),
+        after_publish,
+        last: Mutex::new(Vec::new()),
+    });
     let b = start_with_clip(
         &oink_test_support::network_config(root.path().join("b"), "b", 0),
         &Displays::new("b"),
-        Some(Arc::new(GatedProvider {
-            clipboard: target.clone(),
-            entered: Mutex::new(Some(entered)),
-            release: Mutex::new(gate),
-            after_publish,
-        })),
+        Some(provider.clone()),
     )
     .await;
     let notices = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -123,7 +133,12 @@ async fn file_fetch_scenario(after_publish: bool, mixed: bool) {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(target.items(), vec![ClipData::Text("previous offer".into())]);
+        assert_eq!(
+            target.items(),
+            vec![ClipData::Text("previous offer".into())],
+            "writes={:?}",
+            provider.last.lock().unwrap()
+        );
     }
     let file = a.data_dir().join("source.bin");
     // This fixture tests explicit File Provider refusal/manual download, not
@@ -172,7 +187,11 @@ async fn file_fetch_scenario(after_publish: bool, mixed: bool) {
         assert_eq!(notices.load(Ordering::SeqCst), 0);
     }
     if mixed {
-        assert!(target.items().contains(&ClipData::Text("unaffected text".into())));
+        assert!(
+            target.items().contains(&ClipData::Text("unaffected text".into())),
+            "writes={:?}",
+            provider.last.lock().unwrap()
+        );
     }
     b.unsubscribe(subscription);
     a.shutdown().await;

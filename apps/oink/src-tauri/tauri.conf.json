@@ -26,7 +26,7 @@
     ],
     "targets": "all",
     "category": "Utility",
-    "shortDescription": "Share keyboard, mouse and clipboard between Mac and Windows",
+    "shortDescription": "Share keyboard, mouse, clipboard and files between computers",
     "macOS": {
       "minimumSystemVersion": "14.2",
       "infoPlist": "Info.plist"

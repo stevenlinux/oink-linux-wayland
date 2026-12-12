@@ -15,6 +15,8 @@ use std::process::ExitCode;
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(any(windows, test))]
@@ -157,7 +159,7 @@ impl LaunchAtLoginStatus {
     }
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
 fn registration_result(
     enabled: bool,
     result: Result<(), String>,
@@ -183,7 +185,9 @@ fn user_status() -> LaunchAtLoginStatus {
     return macos::status();
     #[cfg(windows)]
     return windows::status();
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(target_os = "linux")]
+    return linux::status();
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     LaunchAtLoginStatus::unavailable(LaunchAtLoginProblem::UnsupportedPlatform)
 }
 
@@ -192,7 +196,9 @@ fn set_user_enabled(enabled: bool) -> Result<LaunchAtLoginStatus, String> {
     return macos::set_enabled(enabled);
     #[cfg(windows)]
     return windows::set_enabled(enabled);
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(target_os = "linux")]
+    return linux::set_enabled(enabled);
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     {
         let _ = enabled;
         Err("unsupported_platform".into())
@@ -272,7 +278,9 @@ pub fn open_system_settings() -> Result<(), String> {
     return macos::open_system_settings();
     #[cfg(windows)]
     return windows::open_system_settings();
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(target_os = "linux")]
+    return linux::open_system_settings();
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     Err("unsupported_platform".into())
 }
 
@@ -288,7 +296,9 @@ pub const LOGIN_LAUNCH_ENV: &str = "OINK_LAUNCHED_AT_LOGIN";
 pub fn launched_at_login() -> bool {
     #[cfg(target_os = "macos")]
     return macos::launched_as_login_item();
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    return linux::launched_with_login_marker();
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     std::env::var_os(LOGIN_LAUNCH_ENV).is_some_and(|v| v == "1")
 }
 

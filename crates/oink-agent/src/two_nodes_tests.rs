@@ -348,6 +348,13 @@ fn saved_fn_mapping_retires_on_function_row_after_source_restart() {
 }
 
 #[test]
+// The large-manifest section copies native custom formats, which this build
+// cannot reconstruct (no UTI/CF_* namespace); the same routing, pairing and
+// disconnect behaviour is covered by the other two-node tests on Linux.
+#[cfg_attr(
+    not(any(target_os = "macos", windows)),
+    ignore = "native custom formats only exist on macOS/Windows builds"
+)]
 fn pair_route_clipboard_layout_disconnect() {
     crate::test_watchdog::run(
         module_path!(),

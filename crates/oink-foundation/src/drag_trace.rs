@@ -245,7 +245,21 @@ fn thread_info() -> (u64, u8, i32) {
             (id, (pthread_main_np() != 0) as u8, -1)
         }
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(all(target_os = "linux", not(any(windows, target_os = "macos"))))]
+    {
+        // /proc/thread-self resolves to /proc/<pid>/task/<tid>, so the link
+        // name is the kernel thread id without pulling in a libc dependency.
+        let tid = std::fs::read_link("/proc/thread-self")
+            .ok()
+            .and_then(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(|name| name.parse::<u64>().ok())
+            })
+            .unwrap_or(0);
+        (tid, (tid == u64::from(std::process::id())) as u8, -1)
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         (0, 0, -1)
     }

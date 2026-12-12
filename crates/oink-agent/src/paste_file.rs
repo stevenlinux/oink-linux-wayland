@@ -1,4 +1,9 @@
 //! Local shell integration; clipboard selection/conversion lives in oink-clipboard.
+
+// Shell/Finder hook registration is a macOS/Windows integration; the Linux
+// build compiles the module for its shared helpers only.
+#![cfg_attr(target_os = "linux", allow(dead_code, unused_variables))]
+
 use crate::config::{Settings, UiLanguage};
 use std::{
     io,

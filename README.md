@@ -29,7 +29,12 @@ Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (
 | Input injection | `uinput` virtual keyboard and absolute pointer; compositor-native **libei/EIS** absolute pointer via `xdg-desktop-portal` RemoteDesktop | ✅ Tested |
 | Multi-monitor pointer | EIS `ei_pointer_absolute` in compositor **global logical coordinates**; COSMIC advertises per-output regions (e.g. `0,0 1920×1080` + `1920,0 2560×1440`) | ✅ Tested on KDE and COSMIC |
 | Display enumeration | KDE `kscreen-doctor -j`, COSMIC `cosmic-randr list --kdl`, wlroots `wlr-randr --json`; 2 s polling; manual **Refresh layout** button | ✅ Tested |
+| Layout write (KDE) | `kscreen-doctor output.<name>.position.<x>,<y>` applies positions atomically; clone groups are refused; reads back what KScreen reports | ✅ Tested |
 | Clipboard | Wayland `wlr-data-control` via `wl-clipboard-rs`: text, HTML, RTF, PNG, `text/uri-list` | ✅ Tested |
+| Audio | Capture: `parec` on the default output's monitor (PipeWire/PulseAudio), 48 kHz f32 stereo; playback: cpal ALSA output; source mute with a crash-recovery journal | ✅ Host smoke test (loopback playback open at 128 frames, monitor capture verified) |
+| Touchpad gestures | Multi-finger contacts forwarded as raw MT frames (`oink.input.contacts/1`); the receiver replays them on a real uinput touchpad (MT slots, `BTN_TOOL_*` finger-count bits, 100×70 mm) so its compositor runs scroll, pinch, rotate and three/four-finger swipes itself. Single-finger movement stays on the pointer path | ✅ Replay verified at the libinput level (pinch recognized); cross-machine pairing not yet exercised |
+| Cursor hiding | Switches to a fully transparent Xcursor theme while the pointer is remote and restores the previous theme on return; the original theme survives a crash via `~/.cache/oink/cursor-theme` | ✅ Tested on KDE |
+| File transfer drop zone | Tray **File transfer…** or `--drop` opens a small always-on-top window; dropping files publishes them as `text/uri-list` on the local clipboard, and the ordinary clipboard sync carries them to the peer for pasting. Wayland forbids injecting drags into other apps, but allows dropping into our own window | ✅ Implemented |
 | File clipboard | Remote files are downloaded to `~/.cache/oink/clipboard-files/` and published as **local** `text/uri-list` paths; copied PNG files are also offered as `image/png`; selections up to 8 GiB (verified with a 556 MiB archive) | ✅ Tested both directions |
 | Pairing | Six-digit code flow, stale-revision refresh/retry after cancel or reconnect, live pairing events | ✅ Implemented |
 | System tray | StatusNotifierItem via libayatana-appindicator; menu **Show Oink / Quit Oink**; closing the window keeps sharing in the tray | ✅ Tested KDE and COSMIC |
@@ -38,9 +43,8 @@ Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (
 
 **Not available on Linux yet**
 
-- Native cross-device **drag and drop**: Wayland does not let a normal client observe another app's drag session or inject one into another app. Use **Ctrl+C / Ctrl+V** instead; files and images are transferred by the clipboard.
-- Audio sharing (`oink-audio` still has only macOS/Windows capture).
-- XDG autostart, native application menus, update channel, full touchpad gestures, global cursor hiding/warping.
+- Native cross-device **drag and drop**: Wayland does not let a normal client observe another app's drag session or inject one into another app, and XWayland has no Xdnd-to-Wayland drag bridge (`xwayland-selection.c` only handles clipboard selection, it never calls `wl_data_device.start_drag`). Use **Ctrl+C / Ctrl+V** instead; files and images are transferred by the clipboard.
+- Native application menus, update channel, global cursor *locking* (the cursor can be made invisible, but not frozen).
 
 ### Tested systems
 
@@ -51,7 +55,7 @@ Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (
 
 Two nodes were paired on the same LAN. The following paths were exercised end to end: keyboard/mouse sharing, multi-monitor pointer movement (COSMIC), layout propagation, device-card updates, text clipboard, file clipboard (`text/uri-list` localized on the receiver), and PNG image clipboard.
 
-Not tested: GNOME, ARM64, mixed-DPI multi-monitor, X11 sessions, audio, native drag and drop.
+Not tested: GNOME, ARM64, mixed-DPI multi-monitor, X11 sessions, cross-machine audio and touchpad gestures (host smoke tests only), native drag and drop.
 
 ### Install (AppImage)
 
@@ -122,6 +126,10 @@ Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原�
 | 多显示器指针 | EIS `ei_pointer_absolute` 使用合成器**全局逻辑坐标**；COSMIC 会广告每个输出的区域（如 `0,0 1920×1080` + `1920,0 2560×1440`） | ✅ KDE/COSMIC 已验证 |
 | 显示器枚举 | KDE `kscreen-doctor -j`、COSMIC `cosmic-randr list --kdl`、wlroots `wlr-randr --json`；2 秒轮询；排列页有**刷新布局**按钮 | ✅ 已验证 |
 | 剪贴板 | Wayland `wlr-data-control`（`wl-clipboard-rs`）：文本、HTML、RTF、PNG、`text/uri-list` | ✅ 已验证 |
+| 音频 | 采集：`parec` 读默认输出的 monitor（PipeWire/PulseAudio），48 kHz 浮点立体声；回放：cpal 的 ALSA 输出；转发时临时静音源端点，原状态写入带崩溃恢复的 journal | ✅ 本机冒烟验证（128 帧回放通路、monitor 采集） |
+| 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），接收端用真实形态的 uinput 触摸板重放（MT 槽、`BTN_TOOL_*` 计数位、100×70 mm），目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径 | ✅ 已在 libinput 层验证重放（能识别捏合）；跨机配对未实测 |
+| 远控光标 | 远控期间切换到全透明 Xcursor 主题，返回本机时恢复原主题；原主题写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 | ✅ KDE 已验证 |
+| 文件传送区 | 托盘「文件传送区…」或 `--drop` 打开置顶小窗口；把文件拖进去后发布成本地剪贴板 `text/uri-list`，现有同步管线送到对端，在另一台电脑粘贴即可。Wayland 禁止向其它应用注入拖拽，但允许拖进我们自己的窗口 | ✅ 已实现 |
 | 文件剪贴板 | 远端文件会下载到 `~/.cache/oink/clipboard-files/`，再以**本地真实路径**的 `text/uri-list` 发布；复制的 PNG 还会额外提供 `image/png`；单次选择最大 8 GiB（已用 556 MiB 压缩包验证） | ✅ 双向已验证 |
 | 配对 | 六位码流程；取消配对/重连后遇到 `StateChanged`/`StaleRevision` 自动刷新并用最新 revision 重试；配对事件实时推送 | ✅ 已实现 |
 | 系统托盘 | 通过 libayatana-appindicator 注册 StatusNotifierItem；菜单“显示 Oink / 退出 Oink”；关闭主窗口留在托盘继续共享 | ✅ KDE/COSMIC 已验证 |
@@ -130,9 +138,8 @@ Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原�
 
 **Linux 上暂不可用**
 
-- **原生跨设备拖放**：Wayland 不允许普通客户端监视其他应用的拖拽会话，也不允许向其他应用注入拖拽。请用 **Ctrl+C / Ctrl+V**；文件与图片会通过剪贴板传输。
-- 音频共享（`oink-audio` 仍只有 macOS/Windows 采集实现）。
-- XDG 开机自启动、原生应用菜单、更新通道、完整触摸板手势、全局光标隐藏/锁定。
+- **原生跨设备拖放**：Wayland 不允许普通客户端监视其他应用的拖拽会话，也不允许向其他应用注入拖拽；XWayland 也没有把 X11 Xdnd 桥接成 Wayland drag 的实现（`xwayland-selection.c` 只处理剪贴板选择，从不调用 `wl_data_device.start_drag`）。请用 **Ctrl+C / Ctrl+V**；文件与图片会通过剪贴板传输。
+- 原生应用菜单、更新通道、全局光标**锁定**（光标可以隐藏，但不能冻结）。
 
 ### 测试过的系统
 
@@ -143,7 +150,7 @@ Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原�
 
 两台机器在同一局域网完成配对。端到端验证过的路径：键鼠共享、多显示器指针移动（COSMIC）、布局同步、设备卡实时刷新、文本剪贴板、文件剪贴板（接收端本地化 `text/uri-list`）、PNG 图片剪贴板。
 
-未测试：GNOME、ARM64、混合 DPI 多屏、X11 会话、音频、原生拖放。
+未测试：GNOME、ARM64、混合 DPI 多屏、X11 会话、跨机音频与触摸板手势（仅本机冒烟）、原生拖放。
 
 ### 安装（AppImage）
 

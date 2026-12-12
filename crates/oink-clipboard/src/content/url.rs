@@ -1,6 +1,11 @@
 //! `oink:url/1`: bounded UTF-8 JSON {"url": string, "title": string|null}.
 //! Native representations stay raw on same-system transfers. Companion titles
 //! are read only on demand, from the same item and under the source's guards.
+
+// The native format re-encoders below (CF_HTML, UniformResourceLocatorW, ...)
+// serve the macOS and Windows contracts; Linux uses the portable MIME path.
+#![cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+
 use super::{Provider, guarded, unavailable};
 use crate::model::{
     ContentItem, Inventory, NativeFormat, Representation, RepresentationData, StandardFormat, Unavailable,

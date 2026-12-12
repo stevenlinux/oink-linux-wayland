@@ -48,6 +48,7 @@ impl Signal {
     }
     /// Real-time safe, coalesced to one outstanding work notification. Does not
     /// wait for the worker or release any shared ownership.
+    #[cfg_attr(target_os = "linux", allow(clippy::needless_return))]
     pub fn notify(&self) {
         if self.0.pending.swap(true, Ordering::Release) {
             return;
@@ -121,6 +122,7 @@ impl Schedule {
         }
     }
     #[cfg(not(target_os = "macos"))]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) fn device(_: u32, _: u64) -> Result<Self, String> {
         Ok(Self {})
     }
