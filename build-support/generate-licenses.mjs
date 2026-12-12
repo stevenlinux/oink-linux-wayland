@@ -78,7 +78,13 @@ for (const review of reviews) {
     if (hash(readFileSync(join(dirname(p.manifest_path),path))) !== sha) throw Error(`Reviewed source changed: ${p.name}/${path}`);
   }
 }
-const platforms = [['macos-arm64','aarch64-apple-darwin'],['macos-x64','x86_64-apple-darwin'],['windows-x64','x86_64-pc-windows-msvc']];
+const platforms = [
+  ['macos-arm64','aarch64-apple-darwin'],
+  ['macos-x64','x86_64-apple-darwin'],
+  ['windows-x64','x86_64-pc-windows-msvc'],
+  ['linux-x64','x86_64-unknown-linux-gnu'],
+  ['linux-arm64','aarch64-unknown-linux-gnu'],
+];
 const reachability = new Map();
 for (const [platform,target] of platforms) {
   const m = jsonFromRun(['metadata','--locked','--all-features','--format-version','1','--filter-platform',target]);
@@ -97,7 +103,7 @@ for (const [platform,target] of platforms) {
     }
   }
 }
-console.log('Collecting full Rust license texts (both targets; runtime/build/test)…');
+console.log('Collecting full Rust license texts (all release targets; runtime/build/test)…');
 // cargo-about refuses captured stdout under PowerShell to prevent UTF-16
 // corruption. Its explicit output file preserves the same UTF-8 bytes on both
 // build platforms and leaves generated metadata outside the source tree.
@@ -105,7 +111,11 @@ const aboutTemp = mkdtempSync(join(tmpdir(),'oink-about-'));
 let rust;
 try {
   const output = join(aboutTemp,'licenses.json');
-  run('cargo',['about','generate','--locked','--workspace','--all-features','--fail','--format','json','--output-file',output]);
+  // cargo-about filters the graph to the host target unless every release
+  // target is named, which silently drops dependencies of other platforms
+  // (evdev/wl-clipboard on Linux, windows-sys on Windows, …).
+  const targets = platforms.flatMap(([, target]) => ['--target', target]);
+  run('cargo',['about','generate','--locked','--workspace','--all-features','--fail',...targets,'--format','json','--output-file',output]);
   rust = JSON.parse(read(output));
 } finally {
   rmSync(aboutTemp,{recursive:true,force:true});

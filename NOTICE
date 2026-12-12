@@ -53,6 +53,15 @@ Full terms: licenses/texts/c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b
 alloc-stdlib 0.3.0 (BSD-3-Clause)
 Full terms: licenses/texts/5a93d5831e1297ab10fe643e1a631e83be392896da14ee2951285a79012df69d.txt
 
+alsa-sys 0.4.0 (MIT)
+Copyright (c) 2018 diwic
+Full terms: licenses/texts/219766b3420f49f6204143c5f3ef750888fb6de29ce5f63e909f146e90b375a2.txt
+
+alsa 0.11.0 (MIT)
+Copyright (c) 2015-2021 David Henningsson, and other contributors.
+Full terms: licenses/texts/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
+Full terms: licenses/texts/3cc33f8e76680b9cba2e2a5bc94de5a92420045863ab2fadbef290a55b4d8530.txt
+
 anstream 1.0.0 (MIT)
 Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
 Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
@@ -90,9 +99,20 @@ arrayvec 0.7.8 (MIT)
 Full terms: licenses/texts/4da95ec4ecb65b738d470b7d762894ad9c97da93e6cbfb18b570fc2c96f4b871.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+ashpd 0.14.3 (MIT)
+Copyright (c) 2020 Bilal Elmoussaoui
+Full terms: licenses/texts/ae26bc7b1bc91fb8648f6a298decbb1a77090a56c9d04e2c23b8365e5f54acb5.txt
+
 async-trait 0.1.92 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+
+atk-sys 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+atk 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
 
 atomic-waker 1.1.2 (MIT)
 Copyright (c) 2016 Alex Crichton
@@ -146,6 +166,10 @@ bitflags 2.13.2 (MIT)
 Copyright (c) 2014 The Rust Project Developers
 Full terms: licenses/texts/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
+bitvec 1.1.1 (MIT)
+Copyright (c) 2018 myrrlyn (Alexander Payne)
+Full terms: licenses/texts/411781fd38700f2357a14126d0ab048164ab881f1dcb335c1bb932e232c9a2f5.txt
 
 blake3 1.8.7 (Apache-2.0)
 Copyright 2019 Jack O'Connor and Samuel Neves
@@ -211,6 +235,13 @@ cachemap2 0.3.0 (MIT)
 Copyright (c) 2021 hclarke
 Full terms: licenses/texts/b5b44ae2ab9e1ef50d9aeba9686c5cf3ec666b402420cb3abf98caf996755d6e.txt
 
+cairo-rs 0.18.5 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
+
+cairo-sys-rs 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
 camino 1.2.6 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
@@ -234,6 +265,11 @@ Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b3
 cfb 0.14.0 (MIT)
 Copyright (c) 2017 Matthew D. Steele
 Full terms: licenses/texts/ebaac853b53fec0ed475796f533ce676912a4df9ad9d8a621fa76d5060591e10.txt
+
+cfg-expr 0.15.8 (MIT)
+Copyright (c) 2019 Embark Studios
+Full terms: licenses/texts/090a294a492ab2f41388252312a65cf2f0e423330b721a68c6665ac64766753b.txt
+Full terms: licenses/texts/8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90.txt
 
 cfg-if 1.0.5 (MIT)
 Copyright (c) 2014 Alex Crichton
@@ -289,7 +325,7 @@ Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d69
 Full terms: licenses/texts/9a3aeb3f63659c4c6302d315e1d98784d1e8559858a47ff9562e091bb922d28d.txt
 Full terms: licenses/texts/a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499.txt
 
-cookie 0.18.2 (MIT)
+cookie 0.18.3 (MIT)
 Copyright (c) 2014 Alex Crichton
 Copyright (c) 2017 Sergio Benitez
 Copyright 2014 Alex Chricton
@@ -414,6 +450,12 @@ Copyright (c) 2013-2025 The rust-url developers
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 Full terms: licenses/texts/b38f11f6096706e6de553dabe2a7ed142d59b6fa8c97e290c67496154745cdd5.txt
 
+dbus 0.9.12 (MIT)
+Copyright (c) 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors
+Copyright 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors
+Full terms: licenses/texts/453745410e3be8cf25d56872ea2aec975a78e6c9f217443d0bf908a5bce7c8ff.txt
+Full terms: licenses/texts/de3911c2d98c8bd2d701ee721347053d9b55995a11f9a8c955e44d3ca1b376bf.txt
+
 debugid 0.8.0 (Apache-2.0)
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
@@ -463,9 +505,20 @@ displaydoc 0.2.7 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+dlopen2 0.8.2 (MIT)
+Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
+
+dlopen2_derive 0.4.3 (MIT)
+Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
+
 dom_query 0.28.0 (MIT)
 Copyright (c) 2023 Mykola Humanov
 Full terms: licenses/texts/7554701d1e74fc434f68c522b1dd743c8c16d816a4b761b5213f367b898884c8.txt
+
+downcast-rs 1.2.1 (MIT)
+Copyright (c) 2020 Ashish Myles and contributors
+Full terms: licenses/texts/8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90.txt
+Full terms: licenses/texts/fb252fecf98d9af8f1d9201c5860319a514f5a8a24700dc84fc6ea287a7a4958.txt
 
 dpi 0.1.2 (Apache-2.0 AND MIT)
 Copyright (c) 2018 Jorge Aparicio
@@ -526,6 +579,20 @@ Full terms: licenses/texts/3fa4ca83dcc9237839b1bdeb2e6d16bdfb5ec0c5ce42b24694d8b
 Full terms: licenses/texts/838118388fe5c2e7f1dbbaeed13e1c7f3ebf88be91319c7c1d77c18e987d1a50.txt
 Full terms: licenses/texts/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt
 
+endi 1.1.1 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+
+enumflags2 0.7.12 (MIT)
+Copyright (c) 2017-2023 Maik Klein, Maja Kądziołka
+Copyright 2017-2023 Maik Klein, Maja Kądziołka
+Full terms: licenses/texts/2e3edd2716fb15616e867bd53f724f0906732242e9ae76bb1faad1d88f7eeebd.txt
+Full terms: licenses/texts/41ba8a366e4129d0b7551f8b98211f59635b2e30c0a3c7845e828e2a7ce42064.txt
+
+enumflags2_derive 0.7.12 (MIT)
+Copyright (c) 2017 Maik Klein
+Full terms: licenses/texts/68d7c3ae5b131ec533fb33a9fd63753eb82fac77d7597bb5058a5af07adf9f06.txt
+Full terms: licenses/texts/d13669f0eaff9b7015bff0d8637297213b53d9f239826636c07a15633acf7052.txt
+
 equivalent 1.0.2 (MIT)
 Copyright (c) 2016--2023
 Full terms: licenses/texts/7365cc8878a1d7ce155a58c4ca09c3d7a6be413efa5334a80ea842912b669349.txt
@@ -539,6 +606,10 @@ errno 0.3.14 (MIT)
 Copyright (c) 2014 Chris Wong
 Full terms: licenses/texts/8764a597675778ddfd4e25f81b08a05dbcf089ac05662df7613fe67f150e3aa2.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
+evdev 0.13.2 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
 fallible-iterator 0.3.0 (MIT)
 Copyright (c) 2015 The rust-openssl-verify Developers
@@ -557,10 +628,20 @@ fdeflate 0.3.7 (MIT)
 Full terms: licenses/texts/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
 Full terms: licenses/texts/c77a4cf9da729987d0fe7ccd811e3bd27393914ddf3d23467c18cc22954513b3.txt
 
+field-offset 0.3.6 (MIT)
+Copyright (c) 2016-2021 Diggory Blake, and other contributors.
+Full terms: licenses/texts/9dd44491b4cf95dcfa2963943b3ae91bff9a78d13049a9e0b53e0d0b0a9c8f4e.txt
+Full terms: licenses/texts/a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9.txt
+
 find-msvc-tools 0.1.14 (MIT)
 Copyright (c) 2014 Alex Crichton
 Full terms: licenses/texts/378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
+fixedbitset 0.5.9 (MIT)
+Copyright (c) 2015-2017
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+Full terms: licenses/texts/ce592787ff2321feab698a4c612237f4378cc658ebb1d472913e5802cc47afb4.txt
 
 flagset 0.4.7 (Apache-2.0)
 Full terms: licenses/texts/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt
@@ -583,6 +664,10 @@ Copyright (c) 2017 Contributors
 Full terms: licenses/texts/65fdb6c76cd61612070c066eec9ecdb30ee74fb27859d0d9af58b9f499fd0c3e.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+foldhash 0.1.5 (Zlib)
+Copyright (c) 2024 Orson Peters
+Full terms: licenses/texts/b1181a40b2a7b25cf66fd01481713bc1005df082c53ef73e851e55071b102744.txt
+
 foldhash 0.2.0 (Zlib)
 Copyright (c) 2024 Orson Peters
 Full terms: licenses/texts/b1181a40b2a7b25cf66fd01481713bc1005df082c53ef73e851e55071b102744.txt
@@ -592,7 +677,17 @@ Copyright (c) 2017 The foreign-types Developers
 Full terms: licenses/texts/333ea3aaa3cadb819f4acd9f9153f9feee060a995ca8710f32bc5bd9a4b91734.txt
 Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
 
+foreign-types-shared 0.1.1 (MIT)
+Copyright (c) 2017 The foreign-types Developers
+Full terms: licenses/texts/333ea3aaa3cadb819f4acd9f9153f9feee060a995ca8710f32bc5bd9a4b91734.txt
+Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
+
 foreign-types-shared 0.3.1 (MIT)
+Copyright (c) 2017 The foreign-types Developers
+Full terms: licenses/texts/333ea3aaa3cadb819f4acd9f9153f9feee060a995ca8710f32bc5bd9a4b91734.txt
+Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
+
+foreign-types 0.3.2 (MIT)
 Copyright (c) 2017 The foreign-types Developers
 Full terms: licenses/texts/333ea3aaa3cadb819f4acd9f9153f9feee060a995ca8710f32bc5bd9a4b91734.txt
 Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
@@ -602,7 +697,7 @@ Copyright (c) 2017 The foreign-types Developers
 Full terms: licenses/texts/333ea3aaa3cadb819f4acd9f9153f9feee060a995ca8710f32bc5bd9a4b91734.txt
 Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
 
-form_urlencoded 1.2.2 (MIT)
+form_urlencoded 1.2.3 (MIT)
 Copyright (c) 2013-2016 The rust-url developers
 Full terms: licenses/texts/20c7855c364d57ea4c97889a5e8d98470a9952dade37bd9248b9a54431670e5e.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
@@ -620,6 +715,10 @@ Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b3
 fsevent-sys 4.1.0 (MIT)
 Copyright (c) 2015 Pierre Baillet
 Full terms: licenses/texts/c4d64f0ce17c85d4a14e22d224fbbd76dbb1e03eb38f0d3c209fb38bdc8dc646.txt
+
+funty 2.0.0 (MIT)
+Copyright (c) 2020 myrrlyn (Alexander Payne)
+Full terms: licenses/texts/f790cc576999f5998c766d3d26d7d64dc368e805a98461484f65e8d961ec6d9f.txt
 
 futures-channel 0.3.34 (MIT)
 Copyright (c) 2016 Alex Crichton
@@ -669,6 +768,30 @@ Copyright (c) 2017 The Tokio Authors
 Full terms: licenses/texts/275c491d6d1160553c32fd6127061d7f9606c3ea25abfad6ca3f6ed088785427.txt
 Full terms: licenses/texts/6652c868f35dfe5e8ef636810a4e576b9d663f3a17fb0f5613ad73583e1b88fd.txt
 
+gdk-pixbuf-sys 0.18.0 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+gdk-pixbuf 0.18.5 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
+
+gdk-sys 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+gdk 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
+
+gdkwayland-sys 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+gdkx11-sys 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+gdkx11 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
+
 generic-array 0.14.7 (MIT)
 Copyright (c) 2015 Bartłomiej Kamiński
 Full terms: licenses/texts/c09aae9d3c77b531f56351a9947bc7446511d6b025b3255312d3e3442a9a7583.txt
@@ -699,10 +822,42 @@ Copyright (c) 2015 The Rust Project Developers
 Full terms: licenses/texts/7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+gio-sys 0.18.1 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+gio 0.18.4 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
+
+glib-macros 0.18.5 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
+
+glib-sys 0.18.1 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+glib 0.18.5 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
+
 glob 0.3.4 (MIT)
 Copyright (c) 2014 The Rust Project Developers
 Full terms: licenses/texts/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
+gobject-sys 0.18.0 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+gtk-sys 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+gtk3-macros 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
+
+gtk 0.18.2 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
 
 half 2.7.1 (MIT)
 Full terms: licenses/texts/508a77d2e7b51d98adeed32648ad124b7b30241a8e70b2e72c99f92d8e5874d1.txt
@@ -713,10 +868,20 @@ Copyright (c) 2016 Amanieu d'Antras
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 Full terms: licenses/texts/ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2.txt
 
+hashbrown 0.15.5 (MIT)
+Copyright (c) 2016 Amanieu d'Antras
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+Full terms: licenses/texts/ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2.txt
+
 hashbrown 0.17.1 (MIT)
 Copyright (c) 2016 Amanieu d'Antras
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 Full terms: licenses/texts/ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2.txt
+
+heck 0.4.1 (MIT)
+Copyright (c) 2015 The Rust Project Developers
+Full terms: licenses/texts/7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
 heck 0.5.0 (MIT)
 Copyright (c) 2015 The Rust Project Developers
@@ -887,6 +1052,16 @@ itoa 1.0.18 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
+javascriptcore-rs-sys 1.1.1 (MIT)
+Copyright (c) 2013-2017, The Gtk-rs Project Developers.
+Full terms: licenses/texts/7ade43ec5e1a5e43000aa871d290dff4c0e9e2e16b7f6bea2ecf091e3d056d31.txt
+
+javascriptcore-rs 1.1.2 (MIT)
+Copyright (c) 2013-2021, The Gtk-rs Project Developers.
+Copyright (c) 2021, Tauri Programme within The Commons Conservancy.
+Full terms: licenses/texts/5444779e62a6f136892955bab2727694509b2cc1c0cd0f394d5edc7ff9203cd1.txt
+Full terms: licenses/texts/a06eff33f5e5e6494ac572770e594c48a10949b4f01e4a1aba38e3c00f7eca54.txt
+
 json-patch 4.2.0 (MIT)
 Copyright (c) 2017 Ivan Dubrov
 Full terms: licenses/texts/87f7527b1066337751f7f4d717089bf514ff8f7ee7d66c4c5b891b09e744ec11.txt
@@ -913,9 +1088,43 @@ Copyright (c) 2010 The Rust Project Developers
 Full terms: licenses/texts/0621878e61f0d0fda054bcbe02df75192c28bde1ecc8289cbd86aeba2dd72720.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+libappindicator-sys 0.9.0 (MIT)
+Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
+
+libappindicator 0.9.0 (MIT)
+Copyright (c) 2017-2021 qDot
+Copyright (c) 2021 Tauri Apps Contributors
+Full terms: licenses/texts/9aca48869404894538e54a881bcc2ece2142a709b665ced1fd2d284ae7c44595.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+Full terms: licenses/texts/eb227437252b2a7a9c1fc342c93ade1f3d7ce38cc6dd754f613db07d53ceff0b.txt
+
 libc 0.2.189 (MIT)
 Full terms: licenses/texts/123a331b5dbf04c30097fa43b8f858bc85df671fe776de498d01f3d6b7c1f69e.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+
+libdbus-sys 0.2.7 (MIT)
+* Copyright (C) 2008, Benjamin Reed <rangerrick@befunk.com>
+Copyright (c) 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors
+Copyright 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors
+Full terms: licenses/texts/200791e43dd83f50c535582da6efa3357f47e61a46b026308b13dd0f7f492b81.txt
+Full terms: licenses/texts/453745410e3be8cf25d56872ea2aec975a78e6c9f217443d0bf908a5bce7c8ff.txt
+Full terms: licenses/texts/de3911c2d98c8bd2d701ee721347053d9b55995a11f9a8c955e44d3ca1b376bf.txt
+
+libloading 0.7.4 (ISC)
+Copyright © 2015, Simonas Kazlauskas
+Full terms: licenses/texts/b29f8b01452350c20dd1af16ef83b598fea3053578ccc1c7a0ef40e57be2620f.txt
+
+linux-raw-sys 0.12.1 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5.txt
+Full terms: licenses/texts/3290ae0fbc9ddb77d2239121d710f0bb9d31b3b4744e6d97fe01e652b4c1870b.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
+linux-raw-sys 0.4.15 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5.txt
+Full terms: licenses/texts/3290ae0fbc9ddb77d2239121d710f0bb9d31b3b4744e6d97fe01e652b4c1870b.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
 litemap 0.8.3 (Unicode-3.0)
 Copyright © 2020-2024 Unicode, Inc.
@@ -979,6 +1188,10 @@ Copyright (c) 2015 Dan Burkert
 Copyright (c) 2020 Yevhenii Reizner
 Full terms: licenses/texts/04ea4849dba9dcae07113850c6f1b1a69052c625210639914eee352023f750ad.txt
 Full terms: licenses/texts/0d25d03b5ab49576178ad0cae7a2648d12c17ad0452fe49c07e55e4b59aa5257.txt
+
+memoffset 0.9.1 (MIT)
+Copyright (c) 2017 Gilad Naaman
+Full terms: licenses/texts/3234ac55816264ee7b6c7ee27efd61cf0a1fe775806870e3d9b4c41ea73c5cb1.txt
 
 mime 0.3.17 (MIT)
 Copyright (c) 2014 Sean McArthur
@@ -1057,11 +1270,19 @@ new_debug_unreachable 1.0.6 (MIT)
 Copyright (c) 2015 Jonathan Reem
 Full terms: licenses/texts/f7715d38a3fa1b4ac97c5729740752505a39cb92ee83ab5b102aeb5eaa7cdea4.txt
 
+nix 0.29.0 (MIT)
+Copyright (c) 2015 Carl Lerche + nix-rust Authors
+Full terms: licenses/texts/66e3ee1fa7f909ad3c612d556f2a0cdabcd809ad6e66f3b0605015ac64841b70.txt
+
 nix 0.31.3 (MIT)
 Copyright (c) 2015 Carl Lerche + nix-rust Authors
 Full terms: licenses/texts/66e3ee1fa7f909ad3c612d556f2a0cdabcd809ad6e66f3b0605015ac64841b70.txt
 
 nom 7.1.3 (MIT)
+Copyright (c) 2014-2019 Geoffroy Couprie
+Full terms: licenses/texts/4dbda04344456f09a7a588140455413a9ac59b6b26a1ef7cdf9c800c012d87f0.txt
+
+nom 8.0.0 (MIT)
 Copyright (c) 2014-2019 Geoffroy Couprie
 Full terms: licenses/texts/4dbda04344456f09a7a588140455413a9ac59b6b26a1ef7cdf9c800c012d87f0.txt
 
@@ -1160,6 +1381,25 @@ once_cell_polyfill 1.70.2 (MIT)
 Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
 Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
 
+openssl-macros 0.1.1 (MIT)
+Copyright (c) 2022 Steven Fackler
+Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
+Full terms: licenses/texts/ea5ab440900ab271811d5c2dc02a9de6e03a6956ac5727e85c11d76df5883d30.txt
+
+openssl-probe 0.2.1 (MIT)
+Copyright (c) 2014 Alex Crichton
+Full terms: licenses/texts/378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
+openssl-sys 0.9.117 (MIT)
+Copyright (c) 2014 Alex Crichton
+Full terms: licenses/texts/378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397.txt
+
+openssl 0.10.81 (Apache-2.0)
+Copyright 2011-2017 Google Inc.
+Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
+Full terms: licenses/texts/f3d4287b4a21c5176fea2f9bd4ae800696004e2fb8e05cbc818be513f188a941.txt
+
 option-ext 0.2.0 (MPL-2.0)
 Full terms: licenses/texts/66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172.txt
 
@@ -1190,6 +1430,20 @@ Full terms: licenses/texts/868478b984f4fdaf1c13eea31c1f04a687537cf31e9837c3e9ddd
 Full terms: licenses/texts/a88ffc8aabbf32b99b59160079a51344d38fa67eaeb747754a54b0d17dfaf745.txt
 Full terms: licenses/texts/eec0b68f4fc4b2a64739082b937f2a11e9453544553f0c16e302eca4d02c8745.txt
 
+ordered-stream 0.2.0 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
+os_pipe 1.2.3 (MIT)
+Full terms: licenses/texts/8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208.txt
+
+pango-sys 0.18.0 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+
+pango 0.18.3 (MIT)
+Full terms: licenses/texts/8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb.txt
+Full terms: licenses/texts/dae402989de65164815b7e2b6bc2b9576285434c3785934c8b6ece0fa055960d.txt
+
 parking_lot 0.12.5 (MIT)
 Copyright (c) 2016 The Rust Project Developers
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
@@ -1217,6 +1471,11 @@ percent-encoding 2.3.2 (MIT)
 Copyright (c) 2013-2025 The rust-url developers
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 Full terms: licenses/texts/b38f11f6096706e6de553dabe2a7ed142d59b6fa8c97e290c67496154745cdd5.txt
+
+petgraph 0.8.3 (MIT)
+Copyright (c) 2015
+Full terms: licenses/texts/7576269ea71f767b99297934c0b2367532690f8c4badc695edf8e04ab6a1e545.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
 phf 0.13.1 (MIT)
 Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi
@@ -1250,6 +1509,11 @@ pkcs8 0.10.2 (MIT)
 Copyright (c) 2020-2023 The RustCrypto Project Developers
 Full terms: licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt
 Full terms: licenses/texts/ad64fcb9589f162720f3cc5010ad76ca6ad3764e11861f9192c489df176bb71d.txt
+
+pkg-config 0.3.34 (MIT)
+Copyright (c) 2014 Alex Crichton
+Full terms: licenses/texts/378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
 plist 1.10.1 (MIT)
 Copyright (c) 2015 Edward Barnard
@@ -1285,6 +1549,26 @@ Full terms: licenses/texts/4cada0bd02ea3692eee6f16400d86c6508bbd3bafb2b65fed0419
 precomputed-hash 0.1.1 (MIT)
 Copyright (c) 2017 Emilio Cobos Álvarez
 Full terms: licenses/texts/7ca6700600dfa9c9497bf5556365067daa802c871ea78239f129309c7a2048f7.txt
+
+proc-macro-crate 1.3.1 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb.txt
+
+proc-macro-crate 2.0.2 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb.txt
+
+proc-macro-error-attr 1.0.4 (MIT)
+Copyright (c) 2019-2020 CreepySkeleton
+Copyright 2019-2020 CreepySkeleton <creepy-skeleton@yandex.ru>
+Full terms: licenses/texts/544b3aed1fd723d0cadea567affdcfe0431e43e18d997a718f9d67256b814fde.txt
+Full terms: licenses/texts/6fd0f3522047150ca7c1939f02bc4a15662a4741a89bc03ae784eefa18caa299.txt
+
+proc-macro-error 1.0.4 (MIT)
+Copyright (c) 2019-2020 CreepySkeleton
+Copyright 2019-2020 CreepySkeleton <creepy-skeleton@yandex.ru>
+Full terms: licenses/texts/4665f973ccb9393807a7fb1264add6b3513d19abc6b357e4cb52c6fe59cc6a3b.txt
+Full terms: licenses/texts/544b3aed1fd723d0cadea567affdcfe0431e43e18d997a718f9d67256b814fde.txt
 
 proc-macro2 1.0.107 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
@@ -1327,6 +1611,10 @@ Copyright (c) 2015 The quick-error Developers
 Full terms: licenses/texts/058f01fe181608d027fcde7e528fc03ea3cf90f30903c407644b0a9bbc54f500.txt
 Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
 
+quick-xml 0.41.0 (MIT)
+Copyright (c) 2016 Johann Tuffe
+Full terms: licenses/texts/5b2c207dcf571267ebe0bbdd5bf321f561ddc22ff597e7b363e96f4539507a29.txt
+
 quick-xml 0.42.0 (MIT)
 Copyright (c) 2016 Johann Tuffe
 Full terms: licenses/texts/f0cf9b1c62bbe3bd3a69f5f79c7158f513f612b4940a0a812d1db39d605318bc.txt
@@ -1349,6 +1637,10 @@ Full terms: licenses/texts/c71d239df91726fc519c6eb72d318ec65820627232b2f796219e8
 quote 1.0.47 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+
+radium 0.7.0 (MIT)
+Copyright (c) 2019 kneecaw (Nika Layzell)
+Full terms: licenses/texts/13f4cc9fbc8d4a447b28aa84019c10ad4abf4b5f6919db061bf6690ccc23bc02.txt
 
 rand 0.10.3 (MIT)
 Copyright (c) 2014 The Rust Project Developers
@@ -1451,6 +1743,9 @@ Copyright (c) 2014 The Rust Project Developers
 Full terms: licenses/texts/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+reis 0.7.1 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+
 reqwest 0.12.28 (MIT)
 Copyright (c) 2016-2025 Sean McArthur
 Copyright 2016 Sean McArthur
@@ -1520,7 +1815,7 @@ Full terms: licenses/texts/268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1
 Full terms: licenses/texts/377c2e7c53250cc5905c0b0532d35973392af16ffb9596a41d99d202cf3617c9.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
-rustix 1.1.5 (MIT)
+rustix 1.1.6 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5.txt
 Full terms: licenses/texts/377c2e7c53250cc5905c0b0532d35973392af16ffb9596a41d99d202cf3617c9.txt
@@ -1626,7 +1921,7 @@ serde_derive_internals 0.29.1 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
-serde_json 1.0.151 (MIT)
+serde_json 1.0.157 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
@@ -1637,6 +1932,10 @@ Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d69
 serde_repr 0.1.21 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+
+serde_spanned 0.6.9 (MIT)
+Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
+Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
 
 serde_spanned 1.1.1 (MIT)
 Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
@@ -1745,6 +2044,14 @@ Copyright 2022 Kirill Chibisov
 Full terms: licenses/texts/0463bfa47d6d763d8c824333efb0e6d6df3946c13c3b077c78ed9f23ca50d0f2.txt
 Full terms: licenses/texts/a4445427440043e8ce6fadf7a43fb906cb0d7f6c573a560a9f142cf9f9bf8ff4.txt
 
+soup3-sys 0.5.0 (MIT)
+Copyright (c) 2013-2017, The Gtk-rs Project Developers.
+Full terms: licenses/texts/7ade43ec5e1a5e43000aa871d290dff4c0e9e2e16b7f6bea2ecf091e3d056d31.txt
+
+soup3 0.5.0 (MIT)
+Copyright (c) 2013-2017, The Gtk-rs Project Developers.
+Full terms: licenses/texts/7ade43ec5e1a5e43000aa871d290dff4c0e9e2e16b7f6bea2ecf091e3d056d31.txt
+
 spake2 0.4.0 (MIT)
 Copyright (c) 2017-2023 Brian Warner
 Full terms: licenses/texts/09c8960c2fff4c52afab3fc12919cb38582904c27a6316a7b33c1ddb9307798b.txt
@@ -1808,6 +2115,10 @@ Copyright 2023 The swift-rs developers
 Full terms: licenses/texts/908a661cf763bddfa04f2739bea561be62a246f03ad53fcb2272d3ddbd1d943f.txt
 Full terms: licenses/texts/f3c3e9f4febe81ff14ccc233c344e6e60051290d1c1e5a2c670d63cc3608a5bb.txt
 
+syn 1.0.109 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
 syn 2.0.119 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
@@ -1834,9 +2145,20 @@ Copyright (c) 2024 Mullvad VPN AB
 Full terms: licenses/texts/000cbb5bea6f21829c8f0d9e1fe87410bd5ef0453412ffc017845982a3e19824.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+system-deps 6.2.2 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
 tao 0.37.1 (Apache-2.0)
 Full terms: licenses/texts/02b6448337b757772d90e5f31caaa0f9e6afaad2221c01771d0a3deaa4d4196c.txt
 Full terms: licenses/texts/6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a.txt
+
+tap 1.0.1 (MIT)
+Copyright (c) 2017 Elliot Linder <darfink@gmail.com>
+Full terms: licenses/texts/8b4e95f5cf0dc40269c99f7b787203ffe04ded245ca2427422c196efa2b2f42a.txt
+
+target-lexicon 0.12.16 (Apache-2.0)
+Full terms: licenses/texts/268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5.txt
 
 tauri-build 2.7.3 (MIT)
 Copyright (c) 2017 - Present Tauri Apps Contributors
@@ -1888,7 +2210,15 @@ Copyright (c) 2015 Keegan McAllister
 Full terms: licenses/texts/60a7062291b01ba068f300612cdbdc20382ac1d4934f07bcdd7167c15299f309.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+thiserror-impl 1.0.69 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+
 thiserror-impl 2.0.21 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+
+thiserror 1.0.69 (MIT)
 Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 
@@ -1952,14 +2282,31 @@ Copyright 2017 quininer kel
 Full terms: licenses/texts/cc117d90b498b32b11a886f279b359da16a73c3b01efbb2f5cc004b20262334e.txt
 Full terms: licenses/texts/e20fa2b8e0a2565f24a792b94b4bf4b6c2b9d36f781d8a9516e218a036e6677a.txt
 
-tokio 1.53.3 (MIT)
+tokio 1.54.1 (MIT)
 Full terms: licenses/texts/253cd04c6714889df2d32f3f64d669179a1c95c76ac43c40882c52eb06bc3552.txt
+
+toml 0.8.2 (MIT)
+Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
+Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
 
 toml 1.1.6+spec-1.1.0 (MIT)
 Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
 Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
 
+toml_datetime 0.6.3 (MIT)
+Copyright (c) 2014 Alex Crichton
+Full terms: licenses/texts/378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
 toml_datetime 1.1.1+spec-1.1.0 (MIT)
+Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
+Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
+
+toml_edit 0.19.15 (MIT)
+Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
+Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
+
+toml_edit 0.20.2 (MIT)
 Full terms: licenses/texts/6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6.txt
 Full terms: licenses/texts/c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08.txt
 
@@ -2015,6 +2362,10 @@ Full terms: licenses/texts/2ab5537b8c0cb1d475e2145b6a7994b04e7c71e6e5bd836f7f9c4
 Full terms: licenses/texts/6c1e5d0ccf5e8951401cb964036ae664d52fc8d1148173b53bc54fc534f5d404.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+tree_magic_mini 3.2.2 (MIT)
+Copyright (c) 2017 Aaron Hancock
+Full terms: licenses/texts/a7cea8a5a56ba02950d098a7c56eed312fc745ceecd437e4aad2f7f8d38661b8.txt
+
 try-lock 0.2.5 (MIT)
 Copyright (c) 2016 Alex Crichton
 Copyright (c) 2018-2023 Sean McArthur
@@ -2048,6 +2399,14 @@ Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a
 Full terms: licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
 Full terms: licenses/texts/f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1.txt
 
+unicode-normalization 0.1.26 (MIT AND Unicode-3.0)
+Copyright (c) 2015 The Rust Project Developers
+Copyright © 1991-2023 Unicode, Inc.
+Full terms: licenses/texts/23860c2a7b5d96b21569afedf033469bab9fe14a1b24a35068b8641c578ce24d.txt
+Full terms: licenses/texts/7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0.txt
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+Full terms: licenses/texts/f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1.txt
+
 unicode-segmentation 1.13.3 (MIT)
 Copyright (c) 2015 The Rust Project Developers
 Full terms: licenses/texts/23860c2a7b5d96b21569afedf033469bab9fe14a1b24a35068b8641c578ce24d.txt
@@ -2058,7 +2417,7 @@ untrusted 0.9.0 (ISC)
 // Copyright 2015-2016 Brian Smith.
 Full terms: licenses/texts/7abd9b6960dcf7d4d0a48606a5b71bfe37d472db68d70637f3a58a56785f1621.txt
 
-url 2.5.8 (MIT)
+url 2.5.9 (MIT)
 Copyright (c) 2013-2025 The rust-url developers
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 Full terms: licenses/texts/b38f11f6096706e6de553dabe2a7ed142d59b6fa8c97e290c67496154745cdd5.txt
@@ -2088,6 +2447,15 @@ Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop K
 Full terms: licenses/texts/436bc5a105d8e57dcd8778730f3754f7bf39c14d2f530e4cde4bd2d17a83ec3d.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 
+vcpkg 0.2.15 (MIT)
+Copyright (c) 2017 Jim McGrath
+Full terms: licenses/texts/016d20f335060a70e79d9fcf8dfaa6201114d65d592211f4bdfb8ae9ca2bc1dc.txt
+Full terms: licenses/texts/60c93a31f490375aadf64098b75f10715010379541021e00261045d7800611d3.txt
+
+version-compare 0.2.1 (MIT)
+Copyright (c) 2017 Tim Visée
+Full terms: licenses/texts/cedfcc7ace1639adb054bd4a19b6f8585ccb2429a60b4bf51bfeb0601058c22c.txt
+
 version_check 0.9.5 (MIT)
 Copyright (c) 2017-2018 Sergio Benitez
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
@@ -2116,6 +2484,39 @@ want 0.3.1 (MIT)
 Copyright (c) 2018-2019 Sean McArthur
 Full terms: licenses/texts/a65f5d0a945d267751344c95665945b90c030ea107faf5c85d518929886187da.txt
 
+wayland-backend 0.3.17 (MIT)
+Copyright (c) 2015 Elinor Berger
+Full terms: licenses/texts/1cb6f4dee8c649f175736380495f0af0c753c87f22d50931692968bb24bf2161.txt
+
+wayland-client 0.31.15 (MIT)
+Copyright (c) 2015 Elinor Berger
+Full terms: licenses/texts/1cb6f4dee8c649f175736380495f0af0c753c87f22d50931692968bb24bf2161.txt
+
+wayland-protocols-wlr 0.3.12 (MIT)
+Copyright (c) 2015 Elinor Berger
+Full terms: licenses/texts/1cb6f4dee8c649f175736380495f0af0c753c87f22d50931692968bb24bf2161.txt
+
+wayland-protocols 0.32.13 (MIT)
+Copyright (c) 2015 Elinor Berger
+Copyright © 2008-2013 Kristian Høgsberg
+Copyright © 2010-2013 Intel Corporation
+Copyright © 2013      Jasper St. Pierre
+Copyright © 2013      Rafael Antognolli
+Copyright © 2014      Jason Ekstrand
+Copyright © 2014      Jonas Ådahl
+Copyright © 2014-2015 Collabora, Ltd.
+Copyright © 2015      Red Hat Inc.
+Full terms: licenses/texts/1cb6f4dee8c649f175736380495f0af0c753c87f22d50931692968bb24bf2161.txt
+Full terms: licenses/texts/f1a2b233e8a9a71c40f4aa885be08a0842ac85bb8588703c1dd7e6e6502e3124.txt
+
+wayland-scanner 0.31.11 (MIT)
+Copyright (c) 2015 Elinor Berger
+Full terms: licenses/texts/1cb6f4dee8c649f175736380495f0af0c753c87f22d50931692968bb24bf2161.txt
+
+wayland-sys 0.31.11 (MIT)
+Copyright (c) 2015 Elinor Berger
+Full terms: licenses/texts/1cb6f4dee8c649f175736380495f0af0c753c87f22d50931692968bb24bf2161.txt
+
 web-time 1.1.0 (MIT)
 Copyright (c) 2023 dAxpeDDa
 Copyright 2023 dAxpeDDa
@@ -2126,6 +2527,16 @@ web_atoms 0.2.6 (MIT)
 Copyright (c) 2014 The html5ever Project Developers
 Full terms: licenses/texts/86dd7f026f916daf7511e39951ad8ea8cf55a8db67ae64060dacf829761c18f3.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+
+webkit2gtk-sys 2.0.2 (MIT)
+Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com>
+Full terms: licenses/texts/281b72cb008466810da31680e72005b9899c7e9d7705b909c86098260e12aa7d.txt
+
+webkit2gtk 2.0.2 (MIT)
+Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com>
+Copyright (c) 2017-2021, The Gtk-rs Project Developers.
+Copyright (c) 2021, Tauri Programme within The Commons Conservancy
+Full terms: licenses/texts/3f39c032be4639be635da96d77c4d0f4393c3595a164450ffd86f3d17701ec10.txt
 
 webpki-roots 1.0.10 (CDLA-Permissive-2.0)
 Full terms: licenses/texts/e271993808fec50ab29350b39539cdec611a9103f827e0aa26d61da70e2d33f8.txt
@@ -2210,7 +2621,17 @@ Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b7041100
 Full terms: licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt
 Full terms: licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
 
+windows-sys 0.52.0 (MIT)
+Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
+Full terms: licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt
+Full terms: licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
+
 windows-sys 0.59.0 (MIT)
+Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
+Full terms: licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt
+Full terms: licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
+
+windows-sys 0.60.2 (MIT)
 Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
 Full terms: licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt
 Full terms: licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
@@ -2221,6 +2642,11 @@ Full terms: licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee2056
 Full terms: licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
 
 windows-targets 0.52.6 (MIT)
+Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
+Full terms: licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt
+Full terms: licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
+
+windows-targets 0.53.5 (MIT)
 Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
 Full terms: licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt
 Full terms: licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
@@ -2245,12 +2671,25 @@ Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b7041100
 Full terms: licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt
 Full terms: licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
 
+windows_x86_64_msvc 0.53.1 (MIT)
+Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt
+Full terms: licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt
+Full terms: licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
+
+winnow 0.5.40 (MIT)
+Full terms: licenses/texts/cb5aedb296c5246d1f22e9099f925a65146f9f0d6b4eebba97fd27a6cdbbab2d.txt
+
 winnow 1.0.4 (MIT)
 Full terms: licenses/texts/cb5aedb296c5246d1f22e9099f925a65146f9f0d6b4eebba97fd27a6cdbbab2d.txt
 
 winreg 0.55.0 (MIT)
 Copyright (c) 2015 Igor Shaula
 Full terms: licenses/texts/ea021d8c6383c84d19c15ce90d3b1602cf448fdcc0bf3772c98e43c7bf1bf1d1.txt
+
+wl-clipboard-rs 0.9.5 (MIT)
+Copyright (c) 2019 Ivan Molodetskikh
+Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
+Full terms: licenses/texts/d0235d2a1f657b6fd18fd4ce98988348969a9284d94281b6d117830aa259a07a.txt
 
 writeable 0.6.4 (Unicode-3.0)
 Copyright © 2020-2024 Unicode, Inc.
@@ -2263,6 +2702,16 @@ Full terms: licenses/texts/26235c41e314fb0da35b33b2bb5bcbc4dd523839f8eeca52efcd4
 Full terms: licenses/texts/9aca48869404894538e54a881bcc2ece2142a709b665ced1fd2d284ae7c44595.txt
 Full terms: licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt
 Full terms: licenses/texts/ef88893533af22ffbb68ceef0724ba1389518df26165a34f3c99ad30b884df4f.txt
+
+wyz 0.5.1 (MIT)
+Copyright (c) 2018 myrrlyn (Alexander Payne)
+Full terms: licenses/texts/411781fd38700f2357a14126d0ab048164ab881f1dcb335c1bb932e232c9a2f5.txt
+
+x11-dl 2.21.0 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
+
+x11 2.21.0 (MIT)
+Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt
 
 x509-cert 0.2.5 (MIT)
 Copyright (c) 2021 The RustCrypto Project Developers
@@ -2285,6 +2734,22 @@ yoke 0.8.3 (Unicode-3.0)
 Copyright © 2020-2024 Unicode, Inc.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 Full terms: licenses/texts/f367c1b8e1aa262435251e442901da4607b4650e0e63a026f5044473ecfb90f2.txt
+
+zbus 6.6.0 (MIT)
+Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
+Full terms: licenses/texts/260e4ff3fc493695880c90774283eb1e3d018f898fabe655bbd52dd2cbd2fcad.txt
+
+zbus_macros 6.6.0 (MIT)
+Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
+Full terms: licenses/texts/260e4ff3fc493695880c90774283eb1e3d018f898fabe655bbd52dd2cbd2fcad.txt
+
+zbus_utils 6.2.0 (MIT)
+Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
+Full terms: licenses/texts/260e4ff3fc493695880c90774283eb1e3d018f898fabe655bbd52dd2cbd2fcad.txt
+
+zcheapstr 1.4.0 (MIT)
+Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors
+Full terms: licenses/texts/59871bb1612f8a0569655c10b995636827eceab42c6578cebdc45ad2922e0142.txt
 
 zerocopy-derive 0.8.59 (MIT)
 Copyright 2019 The Fuchsia Authors.
@@ -2348,6 +2813,11 @@ Full terms: licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a
 zopfli 0.8.3 (Apache-2.0)
 Copyright 2011 Google Inc.
 Full terms: licenses/texts/018b1cb87efdf7a04c2fcc13d57ed63f62149113fb207b27ea13430d64f13513.txt
+
+zruntime 0.2.4 (MIT)
+Copyright (c) 2020 Yoshua Wuyts, Stjepan Glavina & Zeeshan Ali Khan
+Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
+Full terms: licenses/texts/ec2e030f7cd75edbe3e981d10b458a100a90a6c6056334538ab933f8db71654e.txt
 
 zune-core 0.4.12 (MIT)
 Full terms: licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt

@@ -171,6 +171,8 @@ jobs:
       - name: Rust formatting, Linux clippy, integration and release tests
         shell: bash
         run: |
-          ulimit -n 524288
+          # The workspace integration tests need more than the default fd
+          # limit, but runners cap it below the container's 524288.
+          ulimit -n 65536 2>/dev/null || true
           cargo fmt --all --check
           python build-support/ci.py
