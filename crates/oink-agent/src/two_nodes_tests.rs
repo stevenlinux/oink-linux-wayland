@@ -222,7 +222,10 @@ fn key(input: &FakeInput, code: KeyCode, pressed: bool) {
 }
 
 /// Raw multi-finger contacts cross a real QUIC pair and reach the target's
-/// injector as `TouchpadContacts`, not as pointer motion.
+/// injector as `TouchpadContacts`, not as pointer motion. macOS receivers
+/// deliberately map contacts to gestures instead, so this only runs where the
+/// receiver takes the native path (Windows and Linux).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn touchpad_contacts_cross_a_pair_over_quic() {
     use oink_foundation::contacts::{Contact, MAX_CONTACTS, Phase, Sample, Surface};
