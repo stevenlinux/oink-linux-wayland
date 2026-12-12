@@ -9,18 +9,23 @@
 set -euo pipefail
 
 binary=${1:?usage: build-appimage.sh <path-to-release-oink> [output.AppImage]}
-output=${2:-Oink_$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)_amd64.AppImage}
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repo/Cargo.toml" | head -1)
+case "$(uname -m)" in
+    x86_64) runtime_name=runtime-x86_64; appimage_arch=amd64 ;;
+    aarch64|arm64) runtime_name=runtime-aarch64; appimage_arch=aarch64 ;;
+    *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+output=${2:-Oink_${version}_${appimage_arch}.AppImage}
 mirror=${OINK_APPIMAGE_MIRROR:-https://ghfast.top/https://github.com}
 
 runtime=${OINK_APPIMAGE_RUNTIME:-}
 if [[ -z "$runtime" ]]; then
-    runtime="$repo/packaging/linux/runtime-x86_64"
+    runtime="$repo/packaging/linux/$runtime_name"
     if [[ ! -f "$runtime" ]]; then
         echo "downloading AppImage runtime" >&2
         curl -L --fail -o "$runtime" \
-            "$mirror/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
+            "$mirror/AppImage/type2-runtime/releases/download/continuous/$runtime_name"
     fi
 fi
 if [[ ! -f "$runtime" ]]; then

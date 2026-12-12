@@ -44,15 +44,31 @@ use crate::{
     model::Inventory,
 };
 
+mod x11;
+
+/// Chooses the session's native clipboard protocol. XWayland also exports a
+/// `DISPLAY`; [`LinuxSession`](oink_foundation::desktop::LinuxSession) resolves
+/// that ambiguity in favour of Wayland.
+pub(crate) fn backend() -> Result<Box<dyn ClipboardBackend>, ClipboardError> {
+    if matches!(
+        oink_foundation::desktop::linux_session(),
+        oink_foundation::desktop::LinuxSession::X11
+    ) {
+        x11::backend()
+    } else {
+        wayland_backend()
+    }
+}
+
 /// Eager clipboard capture cap. Larger data stays on the source application's
 /// side and is not advertised to peers.
-const MAX_CLIP_BYTES: u64 = 32 * 1024 * 1024;
+pub(super) const MAX_CLIP_BYTES: u64 = 32 * 1024 * 1024;
 /// A received file selection is downloaded before it can be published as
 /// `text/uri-list`, because Wayland has no lazy clipboard-file API. Bound that
 /// eager work per selection; anything larger stays unpublishable with a warning.
 /// 8 GiB covers ordinary archives and disk images while still keeping a stray
 /// huge copy from filling the cache disk.
-const MAX_RECEIVED_BYTES: u64 = 8 * 1024 * 1024 * 1024;
+pub(super) const MAX_RECEIVED_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
 const TEXT_MIMES: &[&str] = &[
     "text/plain;charset=utf-8",
@@ -99,7 +115,7 @@ pub(crate) struct Backend {
     thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
-pub(crate) fn backend() -> Result<Box<dyn ClipboardBackend>, ClipboardError> {
+fn wayland_backend() -> Result<Box<dyn ClipboardBackend>, ClipboardError> {
     let state = Arc::new(State {
         snapshot: Mutex::new(ClipSnapshot {
             items: Vec::new(),
@@ -295,7 +311,7 @@ fn percent_decode(value: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-fn parse_uri_list(bytes: &[u8]) -> Vec<FileEntry> {
+pub(super) fn parse_uri_list(bytes: &[u8]) -> Vec<FileEntry> {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return Vec::new();
     };
@@ -333,7 +349,7 @@ fn parse_uri_list(bytes: &[u8]) -> Vec<FileEntry> {
 }
 
 /// In-memory provider for the snapshot captured from Wayland.
-struct MemoryProvider {
+pub(super) struct MemoryProvider {
     inventory: Inventory,
     bytes: HashMap<RepresentationId, Vec<u8>>,
     files: Option<Arc<Local>>,
@@ -437,7 +453,7 @@ fn wayland_inventory(items: &[ClipData]) -> Inventory {
     }
 }
 
-fn uri_encode(value: &str) -> String {
+pub(super) fn uri_encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
         match byte {
@@ -449,7 +465,7 @@ fn uri_encode(value: &str) -> String {
 }
 
 impl MemoryProvider {
-    fn new(items: Vec<ClipData>) -> Self {
+    pub(super) fn new(items: Vec<ClipData>) -> Self {
         let mut inventory = wayland_inventory(&items);
         let mut roots = Vec::new();
         for item in &items {
@@ -681,7 +697,7 @@ fn current_check(current: &crate::content::ReaderGuard) -> Result<(), ClipboardE
     current().map_err(|_| ClipboardError::Busy)
 }
 
-fn materialize_received_files(spec: &mut NativeSpec) {
+pub(super) fn materialize_received_files(spec: &mut NativeSpec) {
     if spec.files.is_empty() {
         return;
     }
@@ -818,7 +834,7 @@ fn safe_relative(path: &str) -> Option<std::path::PathBuf> {
     (!out.as_os_str().is_empty()).then_some(out)
 }
 
-fn file_uri_list(files: &[FileEntry]) -> Option<Vec<u8>> {
+pub(super) fn file_uri_list(files: &[FileEntry]) -> Option<Vec<u8>> {
     let mut uris = Vec::new();
     for entry in files {
         if !entry.path.contains('/')
@@ -839,6 +855,16 @@ fn file_uri_list(files: &[FileEntry]) -> Option<Vec<u8>> {
 /// it like any user copy; it never records a local owner that would suppress
 /// that capture.
 pub fn publish_files(paths: &[std::path::PathBuf]) -> Result<(), String> {
+    if matches!(
+        oink_foundation::desktop::linux_session(),
+        oink_foundation::desktop::LinuxSession::X11
+    ) {
+        return x11::publish_files(paths);
+    }
+    wayland_publish_files(paths)
+}
+
+fn wayland_publish_files(paths: &[std::path::PathBuf]) -> Result<(), String> {
     if paths.is_empty() {
         return Err("no files selected".into());
     }

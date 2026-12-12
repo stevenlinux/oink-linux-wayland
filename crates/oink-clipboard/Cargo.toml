@@ -45,8 +45,10 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 
 
 # Wayland clipboard: wlr/ext data-control watcher and background server.
+# X11 clipboard: CLIPBOARD selection owner/server plus an XFixes watcher.
 [target.'cfg(not(any(target_os = "macos", windows)))'.dependencies]
 wl-clipboard-rs = "0.9.5"
+x11rb = { version = "0.14", default-features = false, features = ["xfixes"] }
 # Linux has no native canonical-composition API; match macOS/Windows NFC device names.
 unicode-normalization = "0.1"
 

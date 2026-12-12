@@ -6040,6 +6040,35 @@
       ]
     },
     {
+      "id": "cargo:gethostname@1.1.0",
+      "name": "gethostname",
+      "version": "1.1.0",
+      "ecosystem": "cargo",
+      "repository": "https://codeberg.org/swsnr/gethostname.rs",
+      "source": {
+        "url": "https://crates.io/api/v1/crates/gethostname/1.1.0/download",
+        "integrity": "sha256:1bd49230192a3797a9a4d6abe9b3eed6f7fa4c8a8a4947977c6f80025f92cbd8"
+      },
+      "licenseExpression": "Apache-2.0",
+      "selectedLicense": "Apache-2.0",
+      "modified": false,
+      "scope": [
+        "runtime",
+        "test"
+      ],
+      "platforms": [
+        "linux-arm64",
+        "linux-x64"
+      ],
+      "copyright": [],
+      "licenseFiles": [
+        {
+          "path": "licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        }
+      ]
+    },
+    {
       "id": "cargo:getrandom@0.2.17",
       "name": "getrandom",
       "version": "0.2.17",
@@ -19516,43 +19545,6 @@
       ]
     },
     {
-      "id": "cargo:windows-sys@0.52.0",
-      "name": "windows-sys",
-      "version": "0.52.0",
-      "ecosystem": "cargo",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": {
-        "url": "https://crates.io/api/v1/crates/windows-sys/0.52.0/download",
-        "integrity": "sha256:282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
-      },
-      "licenseExpression": "MIT OR Apache-2.0",
-      "selectedLicense": "MIT",
-      "modified": false,
-      "scope": [
-        "build",
-        "runtime",
-        "test"
-      ],
-      "platforms": [
-        "windows-x64"
-      ],
-      "copyright": [],
-      "licenseFiles": [
-        {
-          "path": "licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt",
-          "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
-        },
-        {
-          "path": "licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt",
-          "sha256": "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b"
-        },
-        {
-          "path": "licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
-          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
-        }
-      ]
-    },
-    {
       "id": "cargo:windows-sys@0.59.0",
       "name": "windows-sys",
       "version": "0.59.0",
@@ -19590,42 +19582,6 @@
       ]
     },
     {
-      "id": "cargo:windows-sys@0.60.2",
-      "name": "windows-sys",
-      "version": "0.60.2",
-      "ecosystem": "cargo",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": {
-        "url": "https://crates.io/api/v1/crates/windows-sys/0.60.2/download",
-        "integrity": "sha256:f2f500e4d28234f72040990ec9d39e3a6b950f9f22d3dba18416c35882612bcb"
-      },
-      "licenseExpression": "MIT OR Apache-2.0",
-      "selectedLicense": "MIT",
-      "modified": false,
-      "scope": [
-        "runtime",
-        "test"
-      ],
-      "platforms": [
-        "windows-x64"
-      ],
-      "copyright": [],
-      "licenseFiles": [
-        {
-          "path": "licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt",
-          "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
-        },
-        {
-          "path": "licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt",
-          "sha256": "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b"
-        },
-        {
-          "path": "licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
-          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
-        }
-      ]
-    },
-    {
       "id": "cargo:windows-sys@0.61.2",
       "name": "windows-sys",
       "version": "0.61.2",
@@ -19639,6 +19595,7 @@
       "selectedLicense": "MIT",
       "modified": false,
       "scope": [
+        "build",
         "runtime",
         "test"
       ],
@@ -19676,42 +19633,6 @@
       "modified": false,
       "scope": [
         "build",
-        "runtime",
-        "test"
-      ],
-      "platforms": [
-        "windows-x64"
-      ],
-      "copyright": [],
-      "licenseFiles": [
-        {
-          "path": "licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt",
-          "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
-        },
-        {
-          "path": "licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt",
-          "sha256": "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b"
-        },
-        {
-          "path": "licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
-          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
-        }
-      ]
-    },
-    {
-      "id": "cargo:windows-targets@0.53.5",
-      "name": "windows-targets",
-      "version": "0.53.5",
-      "ecosystem": "cargo",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": {
-        "url": "https://crates.io/api/v1/crates/windows-targets/0.53.5/download",
-        "integrity": "sha256:4945f9f551b88e0d65f3db0bc25c33b8acea4d9e41163edf90dcd0b19f9069f3"
-      },
-      "licenseExpression": "MIT OR Apache-2.0",
-      "selectedLicense": "MIT",
-      "modified": false,
-      "scope": [
         "runtime",
         "test"
       ],
@@ -19856,42 +19777,6 @@
       "modified": false,
       "scope": [
         "build",
-        "runtime",
-        "test"
-      ],
-      "platforms": [
-        "windows-x64"
-      ],
-      "copyright": [],
-      "licenseFiles": [
-        {
-          "path": "licenses/texts/b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5.txt",
-          "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
-        },
-        {
-          "path": "licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt",
-          "sha256": "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b"
-        },
-        {
-          "path": "licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
-          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
-        }
-      ]
-    },
-    {
-      "id": "cargo:windows_x86_64_msvc@0.53.1",
-      "name": "windows_x86_64_msvc",
-      "version": "0.53.1",
-      "ecosystem": "cargo",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": {
-        "url": "https://crates.io/api/v1/crates/windows_x86_64_msvc/0.53.1/download",
-        "integrity": "sha256:d6bbff5f0aada427a1e5a6da5f1f98158182f26556f345ac9e04d36d0ebed650"
-      },
-      "licenseExpression": "MIT OR Apache-2.0",
-      "selectedLicense": "MIT",
-      "modified": false,
-      "scope": [
         "runtime",
         "test"
       ],
@@ -20205,6 +20090,76 @@
         {
           "path": "licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+        }
+      ]
+    },
+    {
+      "id": "cargo:x11rb-protocol@0.14.0",
+      "name": "x11rb-protocol",
+      "version": "0.14.0",
+      "ecosystem": "cargo",
+      "repository": "https://github.com/psychon/x11rb",
+      "source": {
+        "url": "https://crates.io/api/v1/crates/x11rb-protocol/0.14.0/download",
+        "integrity": "sha256:acf4d1bc32aa46eec18caa634ec3cf4c05bfa151f12b93b510b15190f69a1ca8"
+      },
+      "licenseExpression": "MIT OR Apache-2.0",
+      "selectedLicense": "MIT",
+      "modified": false,
+      "scope": [
+        "runtime",
+        "test"
+      ],
+      "platforms": [
+        "linux-arm64",
+        "linux-x64"
+      ],
+      "copyright": [
+        "Copyright 2019 x11rb Contributers"
+      ],
+      "licenseFiles": [
+        {
+          "path": "licenses/texts/a72561f47c1f665535930f606739d9098a6186802d5e2e8ec491faf00f4add5b.txt",
+          "sha256": "a72561f47c1f665535930f606739d9098a6186802d5e2e8ec491faf00f4add5b"
+        },
+        {
+          "path": "licenses/texts/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "id": "cargo:x11rb@0.14.0",
+      "name": "x11rb",
+      "version": "0.14.0",
+      "ecosystem": "cargo",
+      "repository": "https://github.com/psychon/x11rb",
+      "source": {
+        "url": "https://crates.io/api/v1/crates/x11rb/0.14.0/download",
+        "integrity": "sha256:5a8885a854a8bfdf87a301e53e41b17c5f8f33639903131338b997b1eb614f44"
+      },
+      "licenseExpression": "MIT OR Apache-2.0",
+      "selectedLicense": "MIT",
+      "modified": false,
+      "scope": [
+        "runtime",
+        "test"
+      ],
+      "platforms": [
+        "linux-arm64",
+        "linux-x64"
+      ],
+      "copyright": [
+        "Copyright 2019 x11rb Contributers"
+      ],
+      "licenseFiles": [
+        {
+          "path": "licenses/texts/a72561f47c1f665535930f606739d9098a6186802d5e2e8ec491faf00f4add5b.txt",
+          "sha256": "a72561f47c1f665535930f606739d9098a6186802d5e2e8ec491faf00f4add5b"
+        },
+        {
+          "path": "licenses/texts/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         }
       ]
     },

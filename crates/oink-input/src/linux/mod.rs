@@ -434,13 +434,20 @@ impl InputBackend for LinuxInput {
         self.shared.stop.store(false, Ordering::Relaxed);
         self.shared.alive.store(true, Ordering::Relaxed);
         // The portal consent dialog is tied to starting sharing. Until it is
-        // granted, pointer injection keeps using uinput.
-        match eis::Injector::start() {
-            Ok(eis) => {
-                self.shared.eis_handover.store(false, Ordering::Release);
-                *self.shared.eis.lock().unwrap_or_else(|error| error.into_inner()) = Some(Arc::new(eis));
+        // granted, pointer injection keeps using uinput. EIS is a Wayland
+        // surface: an Xorg session keeps the uinput pointer instead of
+        // prompting for a remote-desktop session it cannot use.
+        if matches!(
+            oink_foundation::desktop::linux_session(),
+            oink_foundation::desktop::LinuxSession::Wayland
+        ) {
+            match eis::Injector::start() {
+                Ok(eis) => {
+                    self.shared.eis_handover.store(false, Ordering::Release);
+                    *self.shared.eis.lock().unwrap_or_else(|error| error.into_inner()) = Some(Arc::new(eis));
+                }
+                Err(error) => warn!(%error, "could not start the EIS injector"),
             }
-            Err(error) => warn!(%error, "could not start the EIS injector"),
         }
         let shared = Arc::clone(&self.shared);
         let read_fd = owned.as_raw_fd();

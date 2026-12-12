@@ -5,9 +5,9 @@
   </picture>
 </p>
 
-# Oink for Linux / Wayland (unofficial port)
+# Oink for Linux (Wayland and X11, unofficial port)
 
-> **Modification notice:** This repository is an **unofficial, modified Linux/Wayland port** of [Oink](https://github.com/oinkvm/oink). It is **not** the original Oink, and it is **not affiliated with or endorsed by** the original project. The original copyright, attribution and license notices are retained. See [LICENSE](LICENSE) and [LICENSE-ADDITIONAL-TERMS.md](LICENSE-ADDITIONAL-TERMS.md).
+> **Modification notice:** This repository is an **unofficial, modified Linux (Wayland and X11) port** of [Oink](https://github.com/oinkvm/oink). It is **not** the original Oink, and it is **not affiliated with or endorsed by** the original project. The original copyright, attribution and license notices are retained. See [LICENSE](LICENSE) and [LICENSE-ADDITIONAL-TERMS.md](LICENSE-ADDITIONAL-TERMS.md).
 >
 > **Development disclosure:** This port was built with **ZCode** (AI coding agent) using the **DeepSeek V4.1-Flash** model, with hands-on verification on the systems listed below. It is an AI-assisted modification; review the code before relying on it in production.
 
@@ -19,18 +19,18 @@
 
 ### What this is
 
-Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (on the original platforms) audio can be shared between computers. The upstream project targets macOS and Windows. This repository is a **Linux/Wayland port** that keeps the peer-to-peer protocol, pairing, layout and routing model, and adds native Linux backends.
+Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (on the original platforms) audio can be shared between computers. The upstream project targets macOS and Windows. This repository is a **Linux port (Wayland and X11)** that keeps the peer-to-peer protocol, pairing, layout and routing model, and adds native Linux backends.
 
 ### Supported features on Linux
 
 | Area | Linux implementation | Status |
 | --- | --- | --- |
 | Input capture | `evdev` on `/dev/input/event*`, `EVIOCGRAB`, hotplug rescans, keyboard/media keys, relative mice, basic touchpad | ✅ Tested |
-| Input injection | `uinput` virtual keyboard and absolute pointer; compositor-native **libei/EIS** absolute pointer via `xdg-desktop-portal` RemoteDesktop | ✅ Tested |
+| Input injection | `uinput` virtual keyboard and absolute pointer (X11 uses this directly; Xorg maps it across the whole virtual screen). Wayland additionally uses the compositor-native **libei/EIS** absolute pointer via `xdg-desktop-portal` RemoteDesktop | ✅ Tested |
 | Multi-monitor pointer | EIS `ei_pointer_absolute` in compositor **global logical coordinates**; COSMIC advertises per-output regions (e.g. `0,0 1920×1080` + `1920,0 2560×1440`) | ✅ Tested on KDE and COSMIC |
-| Display enumeration | KDE `kscreen-doctor -j`, COSMIC `cosmic-randr list --kdl`, wlroots `wlr-randr --json`; 2 s polling; manual **Refresh layout** button | ✅ Tested |
+| Display enumeration | KDE `kscreen-doctor -j`, COSMIC `cosmic-randr list --kdl`, wlroots `wlr-randr --json`, X11 `xrandr --query`; 2 s polling; manual **Refresh layout** button | ✅ Tested |
 | Layout write (KDE) | `kscreen-doctor output.<name>.position.<x>,<y>` applies positions atomically; clone groups are refused; reads back what KScreen reports | ✅ Tested |
-| Clipboard | Wayland `wlr-data-control` via `wl-clipboard-rs`: text, HTML, RTF, PNG, `text/uri-list` | ✅ Tested |
+| Clipboard | Wayland `wlr-data-control` via `wl-clipboard-rs`; X11 `CLIPBOARD` owner/server with XFixes ownership events (200 ms polling fallback) and ICCCM INCR for large transfers. Both offer text, HTML, RTF, PNG and `text/uri-list` | ✅ Wayland tested on KDE/COSMIC; X11 roundtrip, INCR and file lists verified under Xvfb |
 | Audio | Capture: `parec` on the default output's monitor (PipeWire/PulseAudio), 48 kHz f32 stereo; playback: cpal ALSA output; source mute with a crash-recovery journal | ✅ Host smoke test (loopback playback open at 128 frames, monitor capture verified) |
 | Touchpad gestures | Multi-finger contacts forwarded as raw MT frames (`oink.input.contacts/1`); the receiver replays them on a real uinput touchpad (MT slots, `BTN_TOOL_*` finger-count bits, 100×70 mm) so its compositor runs scroll, pinch, rotate and three/four-finger swipes itself. Single-finger movement stays on the pointer path | ✅ Replay verified at the libinput level (pinch recognized); cross-machine pairing not yet exercised |
 | Cursor hiding | Switches to a fully transparent Xcursor theme while the pointer is remote and restores the previous theme on return; the original theme survives a crash via `~/.cache/oink/cursor-theme` | ✅ Tested on KDE |
@@ -39,7 +39,7 @@ Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (
 | Pairing | Six-digit code flow, stale-revision refresh/retry after cancel or reconnect, live pairing events | ✅ Implemented |
 | System tray | StatusNotifierItem via libayatana-appindicator; menu **Show Oink / Quit Oink**; closing the window keeps sharing in the tray | ✅ Tested KDE and COSMIC |
 | Group / layout / routing | Upstream peer-to-peer group logic reused; live layout and device-card events fixed for the Linux shell | ✅ Tested |
-| Packaging | Single-binary AppImage (UI + `--backend` service) | ✅ Tested |
+| Packaging | Single-binary AppImage (UI + `--backend` service); x86_64 and arm64 builds | ✅ x86_64 tested; arm64 built and smoked in CI |
 
 **Not available on Linux yet**
 
@@ -55,7 +55,7 @@ Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (
 
 Two nodes were paired on the same LAN. The following paths were exercised end to end: keyboard/mouse sharing, multi-monitor pointer movement (COSMIC), layout propagation, device-card updates, text clipboard, file clipboard (`text/uri-list` localized on the receiver), and PNG image clipboard.
 
-Not tested: GNOME, ARM64, mixed-DPI multi-monitor, X11 sessions, cross-machine audio and touchpad gestures (host smoke tests only), native drag and drop.
+Not tested: GNOME, a real Xorg desktop (the X11 backend is exercised under Xvfb), mixed-DPI multi-monitor, ARM64 hardware (CI builds and smokes the arm64 AppImage), cross-machine audio and touchpad gestures (host smoke tests only), native drag and drop.
 
 ### Install (AppImage)
 
@@ -115,17 +115,17 @@ This modified work is distributed under **GPL-3.0-only** with the upstream [addi
 
 ### 这是什么
 
-Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原始平台上还有音频）可以在多台电脑之间共享。上游项目只支持 macOS 和 Windows；本仓库是对它的 **Linux/Wayland 移植**，保留点对点协议、配对、布局与路由模型，并补齐 Linux 原生后端。
+Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原始平台上还有音频）可以在多台电脑之间共享。上游项目只支持 macOS 和 Windows；本仓库是对它的 **Linux（Wayland 与 X11）移植**，保留点对点协议、配对、布局与路由模型，并补齐 Linux 原生后端。
 
 ### Linux 上已支持的特性
 
 | 模块 | Linux 实现 | 状态 |
 | --- | --- | --- |
 | 输入采集 | `evdev` 读取 `/dev/input/event*`，`EVIOCGRAB`，热插拔重扫，键盘/媒体键、相对鼠标、基础触摸板 | ✅ 已验证 |
-| 输入注入 | `uinput` 虚拟键盘与绝对指针；通过 `xdg-desktop-portal` RemoteDesktop 获取 **libei/EIS** 合成器原生绝对指针 | ✅ 已验证 |
+| 输入注入 | `uinput` 虚拟键盘与绝对指针（X11 直接使用，Xorg 把它映射到整个虚拟屏幕）；Wayland 额外通过 `xdg-desktop-portal` RemoteDesktop 获取 **libei/EIS** 合成器原生绝对指针 | ✅ 已验证 |
 | 多显示器指针 | EIS `ei_pointer_absolute` 使用合成器**全局逻辑坐标**；COSMIC 会广告每个输出的区域（如 `0,0 1920×1080` + `1920,0 2560×1440`） | ✅ KDE/COSMIC 已验证 |
-| 显示器枚举 | KDE `kscreen-doctor -j`、COSMIC `cosmic-randr list --kdl`、wlroots `wlr-randr --json`；2 秒轮询；排列页有**刷新布局**按钮 | ✅ 已验证 |
-| 剪贴板 | Wayland `wlr-data-control`（`wl-clipboard-rs`）：文本、HTML、RTF、PNG、`text/uri-list` | ✅ 已验证 |
+| 显示器枚举 | KDE `kscreen-doctor -j`、COSMIC `cosmic-randr list --kdl`、wlroots `wlr-randr --json`、X11 `xrandr --query`；2 秒轮询；排列页有**刷新布局**按钮 | ✅ 已验证 |
+| 剪贴板 | Wayland `wlr-data-control`（`wl-clipboard-rs`）；X11 `CLIPBOARD` 所有者/服务端 + XFixes 所有权事件（无扩展时 200 ms 轮询），大数据走 ICCCM INCR。两端都支持文本、HTML、RTF、PNG、`text/uri-list` | ✅ Wayland 已在 KDE/COSMIC 验证；X11 往返、INCR 与文件列表已在 Xvfb 验证 |
 | 音频 | 采集：`parec` 读默认输出的 monitor（PipeWire/PulseAudio），48 kHz 浮点立体声；回放：cpal 的 ALSA 输出；转发时临时静音源端点，原状态写入带崩溃恢复的 journal | ✅ 本机冒烟验证（128 帧回放通路、monitor 采集） |
 | 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），接收端用真实形态的 uinput 触摸板重放（MT 槽、`BTN_TOOL_*` 计数位、100×70 mm），目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径 | ✅ 已在 libinput 层验证重放（能识别捏合）；跨机配对未实测 |
 | 远控光标 | 远控期间切换到全透明 Xcursor 主题，返回本机时恢复原主题；原主题写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 | ✅ KDE 已验证 |
@@ -134,7 +134,7 @@ Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原�
 | 配对 | 六位码流程；取消配对/重连后遇到 `StateChanged`/`StaleRevision` 自动刷新并用最新 revision 重试；配对事件实时推送 | ✅ 已实现 |
 | 系统托盘 | 通过 libayatana-appindicator 注册 StatusNotifierItem；菜单“显示 Oink / 退出 Oink”；关闭主窗口留在托盘继续共享 | ✅ KDE/COSMIC 已验证 |
 | 组网/布局/路由 | 复用上游点对点组逻辑；修复 Linux 外壳的实时布局与设备卡事件推送 | ✅ 已验证 |
-| 打包 | 单二进制 AppImage（UI + `--backend` 服务进程） | ✅ 已验证 |
+| 打包 | 单二进制 AppImage（UI + `--backend` 服务进程）；x86_64 与 arm64 | ✅ x86_64 已验证；arm64 由 CI 构建并冒烟 |
 
 **Linux 上暂不可用**
 
@@ -150,7 +150,7 @@ Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原�
 
 两台机器在同一局域网完成配对。端到端验证过的路径：键鼠共享、多显示器指针移动（COSMIC）、布局同步、设备卡实时刷新、文本剪贴板、文件剪贴板（接收端本地化 `text/uri-list`）、PNG 图片剪贴板。
 
-未测试：GNOME、ARM64、混合 DPI 多屏、X11 会话、跨机音频与触摸板手势（仅本机冒烟）、原生拖放。
+未测试：GNOME、真实 Xorg 桌面（X11 后端在 Xvfb 下验证）、混合 DPI 多屏、ARM64 实机（CI 构建并冒烟 arm64 AppImage）、跨机音频与触摸板手势（仅本机冒烟）、原生拖放。
 
 ### 安装（AppImage）
 

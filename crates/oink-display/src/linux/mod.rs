@@ -7,6 +7,7 @@
 //! - KDE Plasma: `kscreen-doctor -j` (JSON).
 //! - COSMIC: `cosmic-randr list --kdl` (KDL text).
 //! - wlroots (sway, niri, ...): `wlr-randr --json` when installed.
+//! - X11 (any desktop): `xrandr --query`.
 //!
 //! Change notification polls the same source. Enumeration is read-only; Oink
 //! never rearranges the user's monitors on Linux.
@@ -14,6 +15,7 @@
 mod cosmic;
 mod kde;
 mod wlr;
+mod xrandr;
 
 use std::sync::{
     Arc, Mutex,
@@ -67,6 +69,20 @@ fn sources() -> Vec<Source> {
         args: &["--json"],
         parse: wlr::parse,
     };
+    let xrandr = || Source {
+        program: "xrandr",
+        args: &["--query"],
+        parse: xrandr::parse,
+    };
+    let x11 = matches!(
+        oink_foundation::desktop::linux_session(),
+        oink_foundation::desktop::LinuxSession::X11
+    );
+    if x11 {
+        // On Xorg `xrandr` is the native, always-present source; desktop
+        // tooling (KScreen) stays as a fallback for its richer model names.
+        push(xrandr());
+    }
     if desktop.contains("kde") || desktop.contains("plasma") {
         push(kde);
         push(cosmic);
@@ -80,6 +96,9 @@ fn sources() -> Vec<Source> {
         push(cosmic);
         push(wlr);
     }
+    // XWayland also exposes DISPLAY, but only one fake screen; keep xrandr as
+    // a last resort for nested or unusual sessions.
+    push(xrandr());
     sources
 }
 
@@ -142,7 +161,7 @@ fn enumerate() -> Result<Vec<DisplayInfo>, DisplayError> {
         }
     }
     Err(DisplayError::Platform(format!(
-        "no Wayland display tool answered ({})",
+        "no display tool answered ({})",
         errors.join("; ")
     )))
 }

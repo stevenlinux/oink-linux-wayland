@@ -1,17 +1,18 @@
-# Oink on Linux (Wayland)
+# Oink on Linux (Wayland and X11)
 
-这是本仓库的 Linux/Wayland 移植说明。目标桌面是 KDE Plasma Wayland（本机）
-与 COSMIC Wayland（Pop!_OS 24.04），打包为 AppImage。
+这是本仓库的 Linux 移植说明。目标桌面是 KDE Plasma Wayland（本机）与
+COSMIC Wayland（Pop!_OS 24.04），同时支持 Xorg（X11）会话；打包为 AppImage，
+CI 同时产出 x86_64 与 arm64 构建。
 
 ## 已实现
 
 | 模块 | Linux 实现 |
 | --- | --- |
 | 输入采集 | `evdev` 读取 `/dev/input/event*`；键盘/鼠标启动共享时 `EVIOCGRAB` 独占，事件经路由后按需转发 |
-| 输入注入 | 优先使用 xdg-desktop-portal RemoteDesktop + libei/EIS 的合成器原生绝对指针（跨全部显示器）；未授权时回退 `uinput` 虚拟键盘/指针 |
-| 显示器 | KDE：`kscreen-doctor -j`；COSMIC：`cosmic-randr list --kdl`；wlroots：`wlr-randr --json`；2 秒轮询变化 |
+| 输入注入 | Wayland：优先 xdg-desktop-portal RemoteDesktop + libei/EIS 的合成器原生绝对指针（跨全部显示器），未授权时回退 `uinput`；X11：直接使用 `uinput` 虚拟键盘/绝对指针（Xorg libinput 映射到整个虚拟屏幕） |
+| 显示器 | KDE：`kscreen-doctor -j`；COSMIC：`cosmic-randr list --kdl`；wlroots：`wlr-randr --json`；X11：`xrandr --query`；2 秒轮询变化 |
 | 布局写入（KDE） | `kscreen-doctor output.<name>.position.<x>,<y>` 原子应用，仅改位置；镜像组拒绝写入，写后以 KScreen 实际报告为准 |
-| 剪贴板 | `wlr-data-control`（KWin/COSMIC 均提供）：文本、HTML、RTF、PNG、`text/uri-list` 文件 |
+| 剪贴板 | Wayland：`wlr-data-control`（KWin/COSMIC 均提供）；X11：`CLIPBOARD` selection 所有者 + XFixes 所有权事件（无 XFixes 时 200 ms 轮询），大负载走 ICCCM INCR；两端都支持文本、HTML、RTF、PNG、`text/uri-list` 文件 |
 | 音频 | 采集：`parec` 读默认输出的 monitor（PipeWire/PulseAudio 兼容层），48 kHz 浮点立体声；回放：cpal 的 ALSA host（PipeWire 的 `default` PCM）。转发时临时静音默认 sink，原状态写入恢复目录，`finish`/崩溃后自动还原 |
 | 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），对端用 uinput 触摸板重放：目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径 |
 | 远控光标 | 远控期间切换到全透明 Xcursor 主题（`plasma-apply-cursortheme`），返回本机时恢复；原主题写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 |
@@ -61,7 +62,21 @@ KERNEL=="uinput", TAG+="uaccess", MODE="0660", GROUP="input"
 > 该规则会让当前登录用户的进程可以读取本机所有输入设备——这是软件 KVM
 > 的固有要求。撤销：删除规则文件并执行 `sudo udevadm control --reload-rules`。
 
-### 3. 远程控制授权（多显示器必需）
+### 3. X11 会话
+
+Oink 按环境自动选择后端：设置了 `WAYLAND_DISPLAY` 或
+`XDG_SESSION_TYPE=wayland` 时走 Wayland（即使同时存在 XWayland 的 `DISPLAY`），
+否则有 `DISPLAY` 时走 X11。X11 下：
+
+- 不请求 xdg-desktop-portal RemoteDesktop（EIS 是 Wayland 接口）；指针注入直接用
+  `uinput` 绝对设备，Xorg 的 libinput 驱动会把它映射到整个虚拟屏幕，因此仍可跨显示器。
+- 剪贴板使用自带的 X11 后端：成为 `CLIPBOARD` 所有者并通过 XFixes 观察所有权变化；
+  桌面没有 XFixes 时退化为 200 ms 轮询。超过 128 KiB 的复制/粘贴使用 INCR 分块传输。
+- 布局写入仍只对 KDE 开放（`kscreen-doctor` 在 Plasma X11 会话同样可用）；其它 X11
+  桌面只读。
+- 光标隐藏仍依赖 `plasma-apply-cursortheme`（KDE）；其它 X11 桌面会保持光标可见。
+
+### 4. 远程控制授权（Wayland 多显示器必需）
 
 Oink 启动后台服务时就会申请一次“允许远程控制”对话框（xdg-desktop-portal
 RemoteDesktop）。这一步无法推迟到第一次远控：Oink 在运行期间会独占输入设备并
@@ -75,7 +90,7 @@ Oink 都需要允许一次。拒绝或取消授权不会中断共享：指针注
 但此时只能覆盖**一个输出**（COSMIC 把 uinput 绝对指针映射到内置/主输出），
 无法到达第二块屏幕。需要多屏时请重启 Oink 并在对话框中允许。
 
-### 4. 运行
+### 5. 运行
 
 ```bash
 chmod +x Oink_*.AppImage
@@ -83,6 +98,10 @@ chmod +x Oink_*.AppImage
 ```
 
 如果系统没有 FUSE：`./Oink_*.AppImage --appimage-extract-and-run`。
+
+X11 桌面建议安装 `xrandr`（Fedora 包名 `xrandr`，Debian/Ubuntu 为
+`x11-xserver-utils`）用于显示器枚举；`xdotool` 用于读取初始指针位置，二者缺失时
+会回退到经验值，不影响共享。
 
 ## 从源码构建（Docker）
 
@@ -96,6 +115,9 @@ docker exec oink-builder bash -c 'cd /src/apps/oink && \
 ```
 
 产物在 `target/release/bundle/appimage/`（容器内为 `/cargo-target/release/...`）。
+CI 另有一个 `ubuntu-24.04-arm` 作业，在原生 arm64 上跑同一套门禁并产出
+`Oink_0.3.7_aarch64.AppImage`；离线脚本也会按 `uname -m` 选择
+`runtime-x86_64` / `runtime-aarch64`。
 
 `tauri build` 会从 GitHub `release-assets` 下载 linuxdeploy/AppRun。如果该域名不可达，
 改用离线组装脚本（官方 type-2 runtime 可经镜像下载）：
@@ -116,7 +138,7 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
 # 在图形会话中执行 target/debug/oink
 ```
 
-## 已知限制（Wayland 决定，非实现遗漏）
+## 已知限制（平台决定，非实现遗漏）
 
 - **光标只是不可见，没有被锁定**：远控期间切换到全透明光标主题，本机光标仍然
   响应注入的移动，只是看不到。Wayland 没有可以冻结光标的客户端 API；KWin 的
@@ -126,9 +148,13 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   workspace 几何（libinput 后端用 `workspace()->geometry()`），因此 KWin 上
   回退路径也能跨全部输出；COSMIC 仍可能把它绑定到单个输出。批准 portal
   对话框即可在所有桌面启用跨屏 EIS 注入。
+- **X11 会话**：不支持 portal/EIS（改用 uinput 绝对指针）；没有 XFixes 的 X 服务器只能
+  按 selection 所有者变化检测复制，同一个应用用同一所有者窗口再次复制可能漏检；
+  非 KDE 的 X11 桌面没有光标隐藏与布局写入。
 - **触摸板手势依赖对端注入能力**：多指接触点只有在对端声明
   `oink.input.contacts/1` 且本地开启“转发手势”（默认开启）时才占用触摸板；
-  否则触摸板保持单指移动/双指滚动的旧路径。本机使用时触摸板完全交给合成器，
+  否则触摸板保持单指移动/双指滚动的旧路径。本机使用时触摸板完全交给合成器（Wayland
+  与 Xorg 均然），
   因此本机触摸板移动会让 Oink 的光标位置估计产生偏差。
 - **跨设备拖放**：Wayland 不允许普通客户端监视其他应用的拖拽会话，也不允许在没有本窗口按下序列的情况下向其他应用注入拖拽；XWayland 也没有把 X11 Xdnd 桥接成 Wayland drag 的实现（`xwayland-selection.c` 只处理剪贴板选择，没有 `start_drag`）。因此 macOS/Windows 的“拖到另一台机器”无法在 Wayland 上原样复刻。替代方式有两个：①**文件传送区**（托盘菜单或 `--drop`）——把文件拖进 Oink 自己的置顶窗口，Oink 把它发布成本地剪贴板，之后与普通复制完全一样；②直接复制文件后在对端粘贴。Oink 会先把文件内容传到本地
   `~/.cache/oink/clipboard-files/`，再以指向本地真实路径的 `text/uri-list`
@@ -159,6 +185,11 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   不会声明某个原生平台身份。这样与 macOS、Windows 及另一台 Linux 对端都能互通。
 - 显示后端在 `crates/oink-display/src/linux/`：各桌面工具输出统一成
   `DisplayInfo`，变化用轮询。
+- X11 剪贴板在 `crates/oink-clipboard/src/linux/x11.rs`：单个 worker 线程持有 X 连接，
+  同时处理 XFixes 所有权事件、SelectionRequest 服务与 INCR 双向传输；每次转换使用
+  轮转的属性 atom，避免被取消的转换的迟到 SelectionNotify 被误认为下一次转换的结果。
+- 会话探测在 `crates/oink-foundation/src/desktop.rs`：`WAYLAND_DISPLAY` 优先于
+  XWayland 的 `DISPLAY`。
 - Linux UI 外壳在 `apps/oink/src-tauri/src/linux.rs`；macOS/Windows 的
   `app.rs`/`shell.rs` 未改动。
 - 登录自启动在 `crates/oink-autostart/src/linux.rs`：Entry 的 `Exec` 用
@@ -188,7 +219,7 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   回调时间戳取 `OutputCallbackInfo` 的 playback/callback 差值。源静音通过
   `pactl set-sink-mute` 实现，原状态与 sink 名写进恢复目录的
   `linux-source-mute.json`。
-- 远控光标隐藏（`crates/oink-input/src/linux/cursor_hide.rs`）：读取当前主题
+- 远控光标隐藏（KDE；`crates/oink-input/src/linux/cursor_hide.rs`）：读取当前主题
   的全部光标名，在 `~/.icons/oink-hidden/cursors` 生成同名全透明 Xcursor
   （24×24，热区 0,0），用 `plasma-apply-cursortheme` 切换。`plasma-apply-cursortheme`
   只扫描 `~/.icons`（不是 XDG data 目录），所以主题必须装在这里。

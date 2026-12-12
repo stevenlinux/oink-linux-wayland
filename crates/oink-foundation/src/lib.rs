@@ -8,6 +8,7 @@ pub mod clipboard_dedupe;
 pub mod clipboard_marker;
 pub mod contacts;
 pub mod content;
+pub mod desktop;
 pub mod display;
 pub mod dnd;
 pub mod drag_trace;
