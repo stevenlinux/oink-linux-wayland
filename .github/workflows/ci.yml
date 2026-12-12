@@ -176,3 +176,105 @@ jobs:
           ulimit -n 65536 2>/dev/null || true
           cargo fmt --all --check
           python build-support/ci.py
+      - name: Install headless display servers
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb weston dbus-x11 xauth
+      - name: X11 and Wayland startup smoke
+        shell: bash
+        run: |
+          cargo build -p oink-ui --features custom-protocol
+          binary=target/debug/oink
+          export LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
+          dbus-run-session -- xvfb-run -a timeout -s TERM 40 "$binary" --drop > x11-smoke.log 2>&1 || true
+          grep -q 'opened view view="drop"' x11-smoke.log || { echo '::error::X11 smoke did not open the drop view'; cat x11-smoke.log; exit 1; }
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          weston --backend=headless-backend.so --socket=wayland-oink --idle-time=0 --log=weston.log &
+          weston_pid=$!
+          sleep 2
+          timeout -s TERM 40 env WAYLAND_DISPLAY=wayland-oink GDK_BACKEND=wayland "$binary" --drop > wayland-smoke.log 2>&1 || true
+          kill "$weston_pid" 2>/dev/null || true
+          grep -q 'opened view view="drop"' wayland-smoke.log || { echo '::error::Wayland smoke did not open the drop view'; cat wayland-smoke.log; exit 1; }
+  linux-arm64:
+    # Native ARM64 runner: the same workspace gate plus an AppImage build and a
+    # headless X11/Wayland startup smoke of that exact bundle.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    env:
+      CARGO_BUILD_JOBS: '4'
+      RUST_TEST_THREADS: '4'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
+        with:
+          toolchain: '1.99.0'
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          key: linux-arm64
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.6'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24.14.1'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install Linux system dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev cmake clang libclang-dev \
+            python3 file patchelf xvfb weston dbus-x11 xauth \
+            libasound2-dev libwayland-dev libxkbcommon-dev libudev-dev \
+            libgbm-dev libegl1-mesa-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libjson-glib-dev
+      - name: Assert product architecture and pin npm
+        shell: bash
+        run: |
+          test "$(uname -m)" = aarch64
+          npm install --global npm@11.11.0
+      - name: Frontend
+        shell: bash
+        run: |
+          npm ci
+          npm run -w apps/oink typecheck
+          npm run -w apps/oink test
+          npm run -w apps/oink build
+      - name: Rust formatting, ARM64 clippy, integration and release tests
+        shell: bash
+        run: |
+          ulimit -n 65536 2>/dev/null || true
+          cargo fmt --all --check
+          python build-support/ci.py
+      - name: Build the arm64 AppImage
+        shell: bash
+        run: |
+          cd apps/oink
+          ../../node_modules/.bin/tauri build --bundles appimage
+      - name: Smoke-test the arm64 AppImage on X11 and Wayland
+        shell: bash
+        run: |
+          appimage=$(ls target/release/bundle/appimage/*.AppImage | head -1)
+          test -n "$appimage"
+          export LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
+          dbus-run-session -- xvfb-run -a timeout -s TERM 60 "$appimage" --appimage-extract-and-run --drop > x11-smoke.log 2>&1 || true
+          grep -q 'opened view view="drop"' x11-smoke.log || { echo '::error::arm64 X11 smoke did not open the drop view'; cat x11-smoke.log; exit 1; }
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          weston --backend=headless-backend.so --socket=wayland-oink --idle-time=0 --log=weston.log &
+          weston_pid=$!
+          sleep 2
+          timeout -s TERM 60 env WAYLAND_DISPLAY=wayland-oink GDK_BACKEND=wayland "$appimage" --appimage-extract-and-run --drop > wayland-smoke.log 2>&1 || true
+          kill "$weston_pid" 2>/dev/null || true
+          grep -q 'opened view view="drop"' wayland-smoke.log || { echo '::error::arm64 Wayland smoke did not open the drop view'; cat wayland-smoke.log; exit 1; }
+      - name: Upload the arm64 AppImage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Oink-arm64-AppImage
+          path: target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
