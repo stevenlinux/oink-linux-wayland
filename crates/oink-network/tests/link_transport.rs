@@ -244,9 +244,16 @@ async fn simultaneous_dials_and_all_direct_modes_have_complementary_roles() {
         a.network
             .dial(b.network.id(), vec![b.network.local_addr()], mode, DialOrigin::Initial)
             .unwrap();
-        b.network
-            .dial(a.network.id(), vec![a.network.local_addr()], mode, DialOrigin::Initial)
-            .unwrap();
+        let second = b
+            .network
+            .dial(a.network.id(), vec![a.network.local_addr()], mode, DialOrigin::Initial);
+        // A loopback handshake can finish between the two calls on a fast or
+        // differently scheduled host. The runtime then correctly reports the
+        // installed link instead of starting a duplicate attempt.
+        if let Err(error) = second {
+            assert_eq!(error, DialRefused::AlreadyLinked);
+            assert!(b.network.links().by_peer(a.network.id()).is_some());
+        }
         let (ac, bc) = tokio::join!(a.connected(), b.connected());
         assert_ne!(ac.direction, bc.direction);
         assert_eq!(ac.path, LinkPath::Direct);
