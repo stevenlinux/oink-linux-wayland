@@ -16,8 +16,12 @@
 //!
 //! Geometry is logical; mode values are physical pixels. Wayland transforms
 //! name the counter-clockwise rotation, so `"90"` becomes 270° clockwise.
+//! `mirroring "NAME"` marks a clone follower. Layout writes use
+//! `cosmic-randr position <name> <x> <y>` from [`super`].
 
 use oink_foundation::{display::DisplayInfo, geom::Rect};
+
+use crate::arrangement::{NativeConfiguration, NativeDisplay};
 
 use super::{builtin_connector, virtual_name};
 
@@ -32,7 +36,9 @@ struct Output {
     scale: f64,
     transform: String,
     primary: bool,
-    current_mode: Option<(f64, f64)>,
+    /// Width, height and refresh (mHz) of the current mode.
+    current_mode: Option<(f64, f64, f64)>,
+    mirroring: Option<String>,
 }
 
 fn first_quoted(text: &str) -> Option<String> {
@@ -90,6 +96,10 @@ impl Output {
             if let Some(value) = first_quoted(rest) {
                 self.transform = value;
             }
+        } else if let Some(rest) = line.strip_prefix("mirroring ") {
+            if let Some(value) = first_quoted(rest) {
+                self.mirroring = Some(value);
+            }
         } else if let Some(rest) = line.strip_prefix("xwayland_primary ") {
             self.primary = rest.trim() == "#true";
         } else if let Some(rest) = line.strip_prefix("mode ")
@@ -97,31 +107,40 @@ impl Output {
         {
             let n = numbers(rest);
             if n.len() >= 2 {
-                self.current_mode = Some((n[0], n[1]));
+                self.current_mode = Some((n[0], n[1], n.get(2).copied().unwrap_or(0.0)));
             }
         }
     }
 
-    fn finish(self) -> Option<DisplayInfo> {
-        if !self.enabled {
-            return None;
-        }
-        let (x, y) = self.position?;
-        let (mode_w, mode_h) = self.current_mode?;
-        let scale = if self.scale.is_finite() && self.scale > 0.0 {
+    fn scale(&self) -> f64 {
+        if self.scale.is_finite() && self.scale > 0.0 {
             self.scale
         } else {
             1.0
-        };
+        }
+    }
+
+    /// Logical size and clockwise rotation of the current mode.
+    fn geometry(&self) -> Option<(f64, f64, f64, f64, u16)> {
+        let (x, y) = self.position?;
+        let (mode_w, mode_h, _) = self.current_mode?;
         let rotation = clockwise(&self.transform);
-        let (pixel_w, pixel_h) = super::rotated(mode_w, mode_h, rotation);
-        // `mode_w`/`mode_h` describe the pre-rotation framebuffer. The logical
-        // size follows the output orientation, matching pixel_width/height.
+        let scale = self.scale();
         let (logical_w, logical_h) = if rotation == 90 || rotation == 270 {
             ((mode_h / scale).round().max(1.0), (mode_w / scale).round().max(1.0))
         } else {
             ((mode_w / scale).round().max(1.0), (mode_h / scale).round().max(1.0))
         };
+        Some((x, y, logical_w, logical_h, rotation))
+    }
+
+    fn display(&self) -> Option<DisplayInfo> {
+        if !self.enabled {
+            return None;
+        }
+        let (x, y, logical_w, logical_h, rotation) = self.geometry()?;
+        let (mode_w, mode_h, _) = self.current_mode?;
+        let (pixel_w, pixel_h) = super::rotated(mode_w, mode_h, rotation);
         let reference = self.physical.and_then(|(w, h)| super::reference_extent(w, h, rotation));
         let is_builtin = builtin_connector(&self.connector);
         let is_virtual = virtual_name(&self.connector);
@@ -132,7 +151,7 @@ impl Output {
             format!("{} {}", self.make.trim(), model).trim().to_string()
         };
         Some(DisplayInfo {
-            key: self.connector,
+            key: self.connector.clone(),
             name,
             bounds: Rect::new(x, y, logical_w, logical_h),
             pixel_width: pixel_w as u32,
@@ -144,18 +163,33 @@ impl Output {
             is_virtual,
         })
     }
+
+    fn native(&self) -> Option<NativeDisplay> {
+        if !self.enabled {
+            return None;
+        }
+        let (x, y, logical_w, logical_h, _) = self.geometry()?;
+        let (mode_w, mode_h, refresh) = self.current_mode?;
+        Some(NativeDisplay {
+            key: self.connector.clone(),
+            bounds: Rect::new(x, y, logical_w, logical_h),
+            primary: self.primary,
+            mirror_of: self.mirroring.clone(),
+            mode: format!("{mode_w}x{mode_h}@{refresh}"),
+        })
+    }
 }
 
-pub(super) fn parse(bytes: &[u8]) -> Result<Vec<DisplayInfo>, String> {
+fn scan(bytes: &[u8]) -> Result<Vec<Output>, String> {
     let text = std::str::from_utf8(bytes).map_err(|error| format!("cosmic-randr UTF-8: {error}"))?;
-    let mut displays = Vec::new();
+    let mut outputs = Vec::new();
     let mut current: Option<Output> = None;
     let mut depth = 0i32;
     for line in text.lines() {
         let trimmed = line.trim();
         if let Some(rest) = trimmed.strip_prefix("output ") {
-            if let Some(finished) = current.take().and_then(Output::finish) {
-                displays.push(finished);
+            if let Some(finished) = current.take() {
+                outputs.push(finished);
             }
             current = Some(Output {
                 connector: first_quoted(rest).unwrap_or_default(),
@@ -169,27 +203,31 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<DisplayInfo>, String> {
             } else if trimmed == "}" {
                 depth -= 1;
                 if depth <= 0
-                    && let Some(finished) = current.take().and_then(Output::finish)
+                    && let Some(finished) = current.take()
                 {
-                    displays.push(finished);
+                    outputs.push(finished);
                 }
             } else {
                 output.parse_line(trimmed);
             }
         }
     }
-    if let Some(finished) = current.take().and_then(Output::finish) {
-        displays.push(finished);
+    if let Some(finished) = current.take() {
+        outputs.push(finished);
     }
+    Ok(outputs)
+}
+
+pub(super) fn parse(bytes: &[u8]) -> Result<Vec<DisplayInfo>, String> {
+    let mut displays: Vec<DisplayInfo> = scan(bytes)?.iter().filter_map(Output::display).collect();
     if displays.is_empty() {
         return Err("cosmic-randr: no enabled outputs".into());
     }
-    let mut primary_seen = displays.iter().any(|display| display.is_primary);
-    if !primary_seen && let Some(first) = displays.first_mut() {
+    if !displays.iter().any(|display| display.is_primary)
+        && let Some(first) = displays.first_mut()
+    {
         first.is_primary = true;
-        primary_seen = true;
     }
-    let _ = primary_seen;
     displays.sort_by(|a, b| {
         b.is_primary
             .cmp(&a.is_primary)
@@ -199,13 +237,55 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<DisplayInfo>, String> {
     Ok(displays)
 }
 
+/// Native baseline for the origin-only writer. The mode fingerprint excludes
+/// the position, and `mirroring` names the clone source. COSMIC reports the
+/// XWayland primary flag; without one the output at the origin, then the first
+/// source, is promoted.
+pub(super) fn native(bytes: &[u8]) -> Result<NativeConfiguration, String> {
+    let mut displays: Vec<NativeDisplay> = scan(bytes)?.iter().filter_map(Output::native).collect();
+    if displays.is_empty() {
+        return Err("cosmic-randr: no enabled outputs".into());
+    }
+    let flagged = displays
+        .iter()
+        .find(|display| display.primary)
+        .map(|display| display.mirror_of.clone().unwrap_or_else(|| display.key.clone()))
+        .filter(|key| {
+            displays
+                .iter()
+                .any(|display| display.key == *key && display.mirror_of.is_none())
+        });
+    for display in &mut displays {
+        display.primary = false;
+    }
+    let primary = flagged
+        .or_else(|| {
+            displays
+                .iter()
+                .find(|display| display.mirror_of.is_none() && display.bounds.x == 0.0 && display.bounds.y == 0.0)
+                .map(|display| display.key.clone())
+        })
+        .or_else(|| {
+            displays
+                .iter()
+                .find(|display| display.mirror_of.is_none())
+                .map(|display| display.key.clone())
+        });
+    if let Some(key) = primary
+        && let Some(display) = displays.iter_mut().find(|display| display.key == key)
+    {
+        display.primary = true;
+    }
+    let mut configuration = NativeConfiguration { displays };
+    configuration.canonicalize();
+    Ok(configuration)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn parses_kdl_outputs() {
-        let text = br#"output "HDMI-A-3" enabled=#true {
+    const KDL: &[u8] = br#"output "HDMI-A-3" enabled=#true {
   description make="Samsung Electric Company" model="F27G3xTF"
   physical 600 330
   position 0 0
@@ -227,12 +307,58 @@ output "eDP-1" enabled=#true {
   }
 }
 "#;
-        let displays = parse(text).unwrap();
+
+    #[test]
+    fn parses_kdl_outputs() {
+        let displays = parse(KDL).unwrap();
         assert_eq!(displays.len(), 2);
         assert!(displays[0].is_primary);
         let panel = displays.iter().find(|d| d.key == "eDP-1").unwrap();
         assert_eq!(panel.bounds, Rect::new(1920.0, 0.0, 800.0, 1280.0));
         assert_eq!((panel.pixel_width, panel.pixel_height), (1600, 2560));
         assert_eq!(panel.rotation_deg, 270);
+    }
+
+    #[test]
+    fn native_reads_positions_modes_and_mirroring() {
+        let text = String::from_utf8(KDL.to_vec())
+            .unwrap()
+            .replace("  scale 2.00", "  scale 2.00\n  mirroring \"HDMI-A-3\"");
+        let configuration = native(text.as_bytes()).unwrap();
+        assert_eq!(configuration.displays.len(), 2);
+        let primary = configuration
+            .displays
+            .iter()
+            .find(|display| display.key == "HDMI-A-3")
+            .unwrap();
+        assert!(primary.primary);
+        assert_eq!(primary.mode, "1920x1080@60000");
+        let follower = configuration
+            .displays
+            .iter()
+            .find(|display| display.key == "eDP-1")
+            .unwrap();
+        assert_eq!(follower.mirror_of.as_deref(), Some("HDMI-A-3"));
+        assert!(!follower.primary);
+    }
+
+    #[test]
+    fn native_prefers_the_output_at_the_origin_without_a_primary_flag() {
+        let text = String::from_utf8(KDL.to_vec())
+            .unwrap()
+            .replace("  xwayland_primary #true\n", "");
+        let configuration = native(text.as_bytes()).unwrap();
+        let origin = configuration
+            .displays
+            .iter()
+            .find(|display| display.key == "HDMI-A-3")
+            .unwrap();
+        assert!(origin.primary);
+        let panel = configuration
+            .displays
+            .iter()
+            .find(|display| display.key == "eDP-1")
+            .unwrap();
+        assert!(!panel.primary);
     }
 }

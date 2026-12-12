@@ -11,10 +11,10 @@ CI 同时产出 x86_64 与 arm64 构建。
 | 输入采集 | `evdev` 读取 `/dev/input/event*`；键盘/鼠标启动共享时 `EVIOCGRAB` 独占，事件经路由后按需转发 |
 | 输入注入 | Wayland：优先 xdg-desktop-portal RemoteDesktop + libei/EIS 的合成器原生绝对指针（跨全部显示器），未授权时回退 `uinput`；X11：直接使用 `uinput` 虚拟键盘/绝对指针（Xorg libinput 映射到整个虚拟屏幕） |
 | 显示器 | KDE：`kscreen-doctor -j`；COSMIC：`cosmic-randr list --kdl`；wlroots：`wlr-randr --json`；X11：`xrandr --query`；2 秒轮询变化 |
-| 布局写入 | KDE：`kscreen-doctor output.<name>.position.<x>,<y>`；X11：`xrandr --output … --pos`；wlroots：`wlr-randr --output … --pos`。仅改位置；镜像组拒绝写入，写后以工具实际报告为准 |
+| 布局写入 | KDE：`kscreen-doctor output.<name>.position.<x>,<y>`；X11：`xrandr --output … --pos`；wlroots：`wlr-randr --output … --pos`；COSMIC：`cosmic-randr position <name> <x> <y>`。仅改位置；镜像组拒绝写入，写后以工具实际报告为准 |
 | 剪贴板 | Wayland：`wlr-data-control`（KWin/COSMIC 均提供）；X11：`CLIPBOARD` selection 所有者 + XFixes 所有权事件（无 XFixes 时 200 ms 轮询，另有每秒 TIMESTAMP 探测同所有者再次复制），大负载走 ICCCM INCR；两端都支持文本、HTML、RTF、PNG、`text/uri-list` 文件 |
 | 音频 | 采集：`parec` 读默认输出的 monitor（PipeWire/PulseAudio 兼容层），48 kHz 浮点立体声；回放：cpal 的 ALSA host（PipeWire 的 `default` PCM）。转发时临时静音默认 sink，原状态写入恢复目录，`finish`/崩溃后自动还原 |
-| 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），对端用 uinput 触摸板重放：目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径 |
+| 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），对端用 uinput 触摸板重放：目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径。接收端为 Windows 或声明了 contacts 容量的 Linux 时走原生 contacts，macOS 接收端保持映射手势 |
 | 远控光标 | 远控期间切换到全透明 Xcursor 主题（`plasma-apply-cursortheme`），返回本机时恢复；原主题写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 |
 | 文件传送（拖拽替代） | 托盘菜单「文件传送区…」或 `--drop` 打开一个置顶小窗口；把文件拖进去后，Oink 像文件管理器复制一样把 `text/uri-list` 放进剪贴板，现有同步管线随即送到对端，在另一台电脑粘贴即可。Wayland 不允许向其它应用注入拖拽，但允许用户把文件拖进我们自己的窗口 |
 | UI | Tauri 2 + WebKitGTK 4.1；单窗口，`api_call` 直接连本地 IPC 后台 |
@@ -155,9 +155,11 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   非 KDE 的 X11 桌面没有光标隐藏（布局写入由 xrandr 提供）。
 - **触摸板手势依赖对端注入能力**：多指接触点只有在对端声明
   `oink.input.contacts/1` 且本地开启“转发手势”（默认开启）时才占用触摸板；
-  否则触摸板保持单指移动/双指滚动的旧路径。本机使用时触摸板完全交给合成器（Wayland
-  与 Xorg 均然），
-  因此本机触摸板移动会让 Oink 的光标位置估计产生偏差。
+  否则触摸板保持单指移动/双指滚动的旧路径。Linux 接收端在 uinput 注入器声明
+  `oink.input.contacts/1` 容量后同样走原生 contacts（此前只有 Windows 接收端）；
+  双节点 QUIC 集成测试覆盖配对、能力协商与注入，真实两机硬件手势仍待走查。
+  本机使用时触摸板完全交给合成器（Wayland 与 Xorg 均然），因此本机触摸板移动会让
+  Oink 的光标位置估计产生偏差。
 - **跨设备拖放**：Wayland 不允许普通客户端监视其他应用的拖拽会话，也不允许在没有本窗口按下序列的情况下向其他应用注入拖拽；XWayland 也没有把 X11 Xdnd 桥接成 Wayland drag 的实现（`xwayland-selection.c` 只处理剪贴板选择，没有 `start_drag`）。因此 macOS/Windows 的“拖到另一台机器”无法在 Wayland 上原样复刻。替代方式有两个：①**文件传送区**（托盘菜单或 `--drop`）——把文件拖进 Oink 自己的置顶窗口，Oink 把它发布成本地剪贴板，之后与普通复制完全一样；②直接复制文件后在对端粘贴。Oink 会先把文件内容传到本地
   `~/.cache/oink/clipboard-files/`，再以指向本地真实路径的 `text/uri-list`
   发布，所以文件管理器/文档编辑器粘贴到的是实际文件而不是源机器路径。
@@ -167,7 +169,7 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   另有“刷新布局”按钮，可手动重新拉取组内当前排列。
 - **托盘/菜单**：托盘提供图标与“显示 / 退出”菜单，没有 macOS/Windows 的完整原生菜单；
   COSMIC 需要在面板添加 Status Area applet 才能看到托盘图标。
-- **原生显示器写入**：KDE Plasma（含 Wayland 会话）通过 `kscreen-doctor`、X11 通过 `xrandr`、wlroots（sway/niri 等，需 `wlr-randr`）通过 `wlr-randr` 支持**仅位置**的布局写入；COSMIC 仍为只读（`cosmic-randr` 没有位置接口）。镜像（clone）组拒绝写入，写入后以对应工具实际报告为准。
+- **原生显示器写入**：KDE Plasma（含 Wayland 会话）通过 `kscreen-doctor`、X11 通过 `xrandr`、wlroots（sway/niri 等，需 `wlr-randr`）通过 `wlr-randr`、COSMIC 通过 `cosmic-randr position` 支持**仅位置**的布局写入（COSMIC 路径本轮只有单测，尚未在 COSMIC 实机回归）。镜像（clone）组拒绝写入，写入后以对应工具实际报告为准；COSMIC 的 `cosmic-randr` 会把整体布局平移到非负坐标，因此含负原点的排列会被拒绝。
 - **热拔插**：USB/蓝牙键盘或触摸板在按键、手势进行中被拔出时，内核不会再发对应的抬起事件，对端可能保持按下状态直到下一次操作。正常抬起、切换本机/远端、停止共享都会正确释放。
 - **自动更新**：更新通道仍只面向 macOS/Windows。
 

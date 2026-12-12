@@ -221,6 +221,116 @@ fn key(input: &FakeInput, code: KeyCode, pressed: bool) {
     });
 }
 
+/// Raw multi-finger contacts cross a real QUIC pair and reach the target's
+/// injector as `TouchpadContacts`, not as pointer motion.
+#[test]
+fn touchpad_contacts_cross_a_pair_over_quic() {
+    use oink_foundation::contacts::{Contact, MAX_CONTACTS, Phase, Sample, Surface};
+    crate::test_watchdog::run(
+        module_path!(),
+        "touchpad_contacts_cross_a_pair_over_quic",
+        Some(6),
+        async {
+            let a = start("contacts-a", 0).await;
+            let b = start("contacts-b", 0).await;
+            // Both sides advertise the contacts module; the receiver's
+            // admission requires the sender to have announced it.
+            a.input.set_touchpad_contacts(Some(5));
+            b.input.set_touchpad_contacts(Some(5));
+            common::pair(&a.node, &b.node).await;
+            common::active(&[&a.node, &b.node]).await;
+            let target = b.node.id();
+            api(&a.node, move |node| {
+                node.on_hotkey(&format!("move_pointer_to:{}", target.to_hex()))
+            })
+            .await;
+            wait_for("remote focus", 5., || {
+                [&a.node, &b.node]
+                    .into_iter()
+                    .all(|node| node.focus().is_some_and(|focus| focus.device.0 == target))
+            })
+            .await;
+            wait_for("target contact capability", 8., || {
+                b.node
+                    .input_settings()
+                    .ok()
+                    .is_some_and(|settings| settings.contacts_injection_available)
+            })
+            .await;
+            wait_for("source sees target contacts", 8., || {
+                a.node
+                    .input_status()
+                    .ok()
+                    .is_some_and(|status| status.peers.iter().any(|peer| peer.touchpad_contacts == Some(5)))
+            })
+            .await;
+            // The stream manager reopens on its 5 s capability tick; both
+            // directions must have advertised before the receiver admits a
+            // contacts frame.
+            wait_for("target sees source contacts", 8., || {
+                b.node
+                    .input_status()
+                    .ok()
+                    .is_some_and(|status| status.peers.iter().any(|peer| peer.touchpad_contacts == Some(5)))
+            })
+            .await;
+            let surface = Surface {
+                width: 65_535,
+                height: 65_535,
+            };
+            // Entering the remote screen resets the source contact state to
+            // AwaitLift; only a full lift re-arms admission.
+            a.input.feed(&CapturedEvent {
+                physical: true,
+                event: InputEvent::TouchpadSample(Sample {
+                    device: 7,
+                    time_us: 1,
+                    surface,
+                    len: 0,
+                    contacts: [Contact::default(); MAX_CONTACTS],
+                }),
+                source: SourceKind::Touchpad,
+                time_us: 1,
+                cursor: None,
+            });
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let mut contacts = [Contact::default(); MAX_CONTACTS];
+            contacts[0] = Contact {
+                id: 1,
+                x: 1_000,
+                y: 1_000,
+            };
+            contacts[1] = Contact {
+                id: 2,
+                x: 2_000,
+                y: 2_000,
+            };
+            a.input.feed(&CapturedEvent {
+                physical: true,
+                event: InputEvent::TouchpadSample(Sample {
+                    device: 7,
+                    time_us: 2,
+                    surface,
+                    len: 2,
+                    contacts,
+                }),
+                source: SourceKind::Touchpad,
+                time_us: 2,
+                cursor: None,
+            });
+            wait_for("peer touchpad contacts", 5., || {
+                b.input.injected().iter().any(|event| {
+                    matches!(event, InjectEvent::TouchpadContacts(frame)
+                        if frame.phase == Phase::Begin && frame.len == 2)
+                })
+            })
+            .await;
+            a.node.shutdown().await;
+            b.node.shutdown().await;
+        },
+    );
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn saved_fn_mapping_retires_on_function_row_after_source_restart() {

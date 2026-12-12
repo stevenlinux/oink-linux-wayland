@@ -606,7 +606,10 @@ impl Router {
             }
         }
         if starts {
-            let native = self.cfg.os == Os::Windows
+            // Windows and Linux both inject raw contacts into their system
+            // recognizers; macOS handles gestures itself. The advertised
+            // capacity is what proves the local injector can take them.
+            let native = self.cfg.os != Os::MacOS
                 && (if options {
                     self.cfg.settings.touchpad_injection && (!scroll_only || native_scroll_only)
                 } else {
@@ -1161,12 +1164,12 @@ mod tests {
     #[test]
     fn target_selects_exactly_one_path_and_keeps_capability_when_disabled() {
         let origin = DeviceId([2; 32]);
-        for os in [Os::Windows, Os::MacOS] {
+        for os in [Os::Windows, Os::MacOS, Os::Other] {
             for accept in [false, true] {
                 let mut r = router();
                 r.cfg.os = os;
                 r.set_accept_contacts(accept);
-                let native = os == Os::Windows && accept;
+                let native = os != Os::MacOS && accept;
                 assert_eq!(r.filter_multifinger(origin, MultiEvent::Contacts(Phase::Begin)), native);
                 assert_eq!(
                     r.filter_multifinger(origin, MultiEvent::Scroll(ScrollPhase::Began)),
@@ -1196,6 +1199,18 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn other_receivers_inject_native_contacts_when_capable() {
+        let origin = DeviceId([2; 32]);
+        let mut r = router();
+        r.cfg.os = Os::Other;
+        r.test_connect(origin, 0);
+        r.receive_contacts(origin, Frame::between(None, &sample(0, 2, 1000)));
+        assert!(r.out.iter().any(|output| {
+            matches!(output, Output::Inject(InjectEvent::TouchpadContacts(frame)) if frame.phase == Phase::Begin)
+        }));
+    }
+
     #[test]
     fn preference_change_cancels_and_retires_both_tails_until_next_touch() {
         let origin = DeviceId([2; 32]);

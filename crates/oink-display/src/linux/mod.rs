@@ -11,8 +11,8 @@
 //!
 //! Change notification polls the same source. Explicit layout actions write
 //! origins through the matching tool: KScreen on KDE, `xrandr --output --pos`
-//! on X11, and `wlr-randr --output --pos` on wlroots compositors. Other
-//! desktops stay read-only.
+//! on X11, `cosmic-randr position` on COSMIC, and `wlr-randr --output --pos`
+//! on wlroots compositors.
 
 mod cosmic;
 mod kde;
@@ -286,11 +286,19 @@ fn x11_session() -> bool {
     matches!(linux_session(), LinuxSession::X11)
 }
 
-fn kde_desktop() -> bool {
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP")
+fn desktop_name() -> String {
+    std::env::var("XDG_CURRENT_DESKTOP")
         .unwrap_or_default()
-        .to_ascii_lowercase();
+        .to_ascii_lowercase()
+}
+
+fn kde_desktop() -> bool {
+    let desktop = desktop_name();
     desktop.contains("kde") || desktop.contains("plasma")
+}
+
+fn cosmic_desktop() -> bool {
+    desktop_name().contains("cosmic")
 }
 
 fn run_native(
@@ -343,7 +351,16 @@ fn session_native_configuration() -> Result<NativeConfiguration, DisplayError> {
     if kde_desktop() {
         return kscreen_configuration();
     }
-    kscreen_usable().or_else(|_| run_native("wlr-randr", &["--json"], wlr::native, true))
+    if cosmic_desktop() {
+        return cosmic_configuration();
+    }
+    kscreen_usable()
+        .or_else(|_| run_native("cosmic-randr", &["list", "--kdl"], cosmic::native, true))
+        .or_else(|_| run_native("wlr-randr", &["--json"], wlr::native, true))
+}
+
+fn cosmic_configuration() -> Result<NativeConfiguration, DisplayError> {
+    run_native("cosmic-randr", &["list", "--kdl"], cosmic::native, false)
 }
 
 fn apply_session_origins(
@@ -358,6 +375,9 @@ fn apply_session_origins(
     }
     if kde_desktop() || kscreen_usable().is_ok() {
         return apply_origins(expected, origins);
+    }
+    if cosmic_desktop() || cosmic_configuration().is_ok() {
+        return apply_cosmic_origins(expected, origins);
     }
     apply_wlr_origins(expected, origins)
 }
@@ -472,6 +492,70 @@ fn apply_xrandr_origins(
         )));
     }
     settle(read, &current, &target)
+}
+
+/// cosmic-randr renormalizes the whole layout to non-negative origins; a
+/// negative origin would silently translate the desktop instead of applying
+/// the requested arrangement.
+fn cosmic_origins_supported(target: &NativeConfiguration) -> bool {
+    !target
+        .sources()
+        .any(|display| display.bounds.x < 0.0 || display.bounds.y < 0.0)
+}
+
+fn cosmic_origin_arguments(target: &NativeConfiguration) -> Result<Vec<Vec<String>>, DisplayError> {
+    target
+        .sources()
+        .map(|display| {
+            if !native_name(&display.key) {
+                return Err(DisplayError::Platform(format!(
+                    "invalid COSMIC output name: {}",
+                    display.key
+                )));
+            }
+            Ok(vec![
+                "position".to_string(),
+                display.key.clone(),
+                (display.bounds.x as i64).to_string(),
+                (display.bounds.y as i64).to_string(),
+            ])
+        })
+        .collect()
+}
+
+fn apply_cosmic_origins(
+    expected: &NativeConfiguration,
+    origins: &[NativeOrigin],
+) -> Result<NativeConfiguration, DisplayError> {
+    let read = cosmic_configuration;
+    let (current, target) = plan_origins(expected, origins, read()?)?;
+    let Some(target) = target else {
+        return Ok(current);
+    };
+    if !cosmic_origins_supported(&target) {
+        return Err(DisplayError::Platform(
+            "cosmic-randr normalizes negative output positions".into(),
+        ));
+    }
+    // cosmic-randr applies one output per invocation; every position is
+    // applied before the result is re-read.
+    for arguments in cosmic_origin_arguments(&target)? {
+        let output = std::process::Command::new("cosmic-randr")
+            .args(&arguments)
+            .output()
+            .map_err(|error| DisplayError::Platform(format!("cosmic-randr: {error}")))?;
+        if !output.status.success() {
+            return Err(DisplayError::Platform(format!(
+                "cosmic-randr failed: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            )));
+        }
+    }
+    let observed = settle(read, &current, &target)?;
+    if observed != target {
+        return Err(ArrangementError::Changed.into());
+    }
+    Ok(observed)
 }
 
 fn apply_wlr_origins(
@@ -609,10 +693,19 @@ mod tests {
                 "--output", "DP-1", "--pos", "0,0", "--output", "HDMI-1", "--pos", "1920,0"
             ]
         );
+        let cosmic = cosmic_origin_arguments(&layout()).unwrap();
+        assert_eq!(cosmic.len(), 2);
+        assert_eq!(cosmic[0], ["position", "DP-1", "0", "0"]);
+        assert_eq!(cosmic[1], ["position", "HDMI-1", "1920", "0"]);
+        assert!(cosmic_origins_supported(&layout()));
+        let mut negative = layout();
+        negative.displays[1].bounds.x = -1920.0;
+        assert!(!cosmic_origins_supported(&negative));
         let mut invalid = layout();
         invalid.displays[1].key = "--output".into();
         assert!(xrandr_origin_arguments(&invalid).is_err());
         assert!(wlr_origin_arguments(&invalid).is_err());
+        assert!(cosmic_origin_arguments(&invalid).is_err());
     }
 
     #[test]
