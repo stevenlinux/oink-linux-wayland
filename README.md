@@ -29,8 +29,8 @@ Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (
 | Input injection | `uinput` virtual keyboard and absolute pointer (X11 uses this directly; Xorg maps it across the whole virtual screen). Wayland additionally uses the compositor-native **libei/EIS** absolute pointer via `xdg-desktop-portal` RemoteDesktop | ✅ Tested |
 | Multi-monitor pointer | EIS `ei_pointer_absolute` in compositor **global logical coordinates**; COSMIC advertises per-output regions (e.g. `0,0 1920×1080` + `1920,0 2560×1440`) | ✅ Tested on KDE and COSMIC |
 | Display enumeration | KDE `kscreen-doctor -j`, COSMIC `cosmic-randr list --kdl`, wlroots `wlr-randr --json`, X11 `xrandr --query`; 2 s polling; manual **Refresh layout** button | ✅ Tested |
-| Layout write (KDE) | `kscreen-doctor output.<name>.position.<x>,<y>` applies positions atomically; clone groups are refused; reads back what KScreen reports | ✅ Tested |
-| Clipboard | Wayland `wlr-data-control` via `wl-clipboard-rs`; X11 `CLIPBOARD` owner/server with XFixes ownership events (200 ms polling fallback) and ICCCM INCR for large transfers. Both offer text, HTML, RTF, PNG and `text/uri-list` | ✅ Wayland tested on KDE/COSMIC; X11 roundtrip, INCR and file lists verified under Xvfb |
+| Layout write | KDE `kscreen-doctor output.<name>.position.<x>,<y>`, X11 `xrandr --output … --pos`, wlroots `wlr-randr --output … --pos`; positions only, clone groups refused, reads back the tool's report | ✅ KScreen on KDE; xrandr under Xvfb and wlr-randr under headless sway |
+| Clipboard | Wayland `wlr-data-control` via `wl-clipboard-rs`; X11 `CLIPBOARD` owner/server with XFixes ownership events, a 200 ms owner poll fallback plus a 1 s TIMESTAMP probe for same-owner re-copies, and ICCCM INCR for large transfers. Both offer text, HTML, RTF, PNG and `text/uri-list` | ✅ Wayland tested on KDE/COSMIC; X11 roundtrip, INCR and file lists verified under Xvfb |
 | Audio | Capture: `parec` on the default output's monitor (PipeWire/PulseAudio), 48 kHz f32 stereo; playback: cpal ALSA output; source mute with a crash-recovery journal | ✅ Host smoke test (loopback playback open at 128 frames, monitor capture verified) |
 | Touchpad gestures | Multi-finger contacts forwarded as raw MT frames (`oink.input.contacts/1`); the receiver replays them on a real uinput touchpad (MT slots, `BTN_TOOL_*` finger-count bits, 100×70 mm) so its compositor runs scroll, pinch, rotate and three/four-finger swipes itself. Single-finger movement stays on the pointer path | ✅ Replay verified at the libinput level (pinch recognized); cross-machine pairing not yet exercised |
 | Cursor hiding | Switches to a fully transparent Xcursor theme while the pointer is remote and restores the previous theme on return; the original theme survives a crash via `~/.cache/oink/cursor-theme` | ✅ Tested on KDE |
@@ -66,7 +66,8 @@ System dependencies (not bundled):
 ```bash
 # Debian / Ubuntu
 sudo apt install libwebkit2gtk-4.1-0 libayatana-appindicator3-1
-# KDE Plasma also needs kscreen (kscreen-doctor); COSMIC ships cosmic-randr
+# KDE Plasma also needs kscreen (kscreen-doctor); COSMIC ships cosmic-randr;
+# wlroots compositors (sway/niri) need wlr-randr for enumeration and layout writes
 ```
 
 Input permissions (one-time): Oink reads `/dev/input` and injects through `/dev/uinput`.
@@ -125,7 +126,8 @@ Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原�
 | 输入注入 | `uinput` 虚拟键盘与绝对指针（X11 直接使用，Xorg 把它映射到整个虚拟屏幕）；Wayland 额外通过 `xdg-desktop-portal` RemoteDesktop 获取 **libei/EIS** 合成器原生绝对指针 | ✅ 已验证 |
 | 多显示器指针 | EIS `ei_pointer_absolute` 使用合成器**全局逻辑坐标**；COSMIC 会广告每个输出的区域（如 `0,0 1920×1080` + `1920,0 2560×1440`） | ✅ KDE/COSMIC 已验证 |
 | 显示器枚举 | KDE `kscreen-doctor -j`、COSMIC `cosmic-randr list --kdl`、wlroots `wlr-randr --json`、X11 `xrandr --query`；2 秒轮询；排列页有**刷新布局**按钮 | ✅ 已验证 |
-| 剪贴板 | Wayland `wlr-data-control`（`wl-clipboard-rs`）；X11 `CLIPBOARD` 所有者/服务端 + XFixes 所有权事件（无扩展时 200 ms 轮询），大数据走 ICCCM INCR。两端都支持文本、HTML、RTF、PNG、`text/uri-list` | ✅ Wayland 已在 KDE/COSMIC 验证；X11 往返、INCR 与文件列表已在 Xvfb 验证 |
+| 布局写入 | KDE `kscreen-doctor output.<name>.position.<x>,<y>`；X11 `xrandr --output … --pos`；wlroots `wlr-randr --output … --pos`；仅改位置，镜像组拒绝，写后以工具实际报告为准 | ✅ KDE、Xvfb 与 headless sway 已验证 |
+| 剪贴板 | Wayland `wlr-data-control`（`wl-clipboard-rs`）；X11 `CLIPBOARD` 所有者/服务端 + XFixes 所有权事件（无扩展时 200 ms 轮询，并每秒探测 TIMESTAMP 以发现同所有者再次复制），大数据走 ICCCM INCR。两端都支持文本、HTML、RTF、PNG、`text/uri-list` | ✅ Wayland 已在 KDE/COSMIC 验证；X11 往返、INCR 与文件列表已在 Xvfb 验证 |
 | 音频 | 采集：`parec` 读默认输出的 monitor（PipeWire/PulseAudio），48 kHz 浮点立体声；回放：cpal 的 ALSA 输出；转发时临时静音源端点，原状态写入带崩溃恢复的 journal | ✅ 本机冒烟验证（128 帧回放通路、monitor 采集） |
 | 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），接收端用真实形态的 uinput 触摸板重放（MT 槽、`BTN_TOOL_*` 计数位、100×70 mm），目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径 | ✅ 已在 libinput 层验证重放（能识别捏合）；跨机配对未实测 |
 | 远控光标 | 远控期间切换到全透明 Xcursor 主题，返回本机时恢复原主题；原主题写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 | ✅ KDE 已验证 |
@@ -161,7 +163,8 @@ Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原�
 ```bash
 # Debian / Ubuntu
 sudo apt install libwebkit2gtk-4.1-0 libayatana-appindicator3-1
-# KDE Plasma 需要 kscreen（提供 kscreen-doctor）；COSMIC 自带 cosmic-randr
+# KDE Plasma 需要 kscreen（提供 kscreen-doctor）；COSMIC 自带 cosmic-randr；
+# wlroots 合成器（sway/niri）需要 wlr-randr（枚举与布局写入都用它）
 ```
 
 输入权限（一次性）：Oink 需要读取 `/dev/input` 并通过 `/dev/uinput` 注入。

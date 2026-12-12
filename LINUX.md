@@ -11,8 +11,8 @@ CI 同时产出 x86_64 与 arm64 构建。
 | 输入采集 | `evdev` 读取 `/dev/input/event*`；键盘/鼠标启动共享时 `EVIOCGRAB` 独占，事件经路由后按需转发 |
 | 输入注入 | Wayland：优先 xdg-desktop-portal RemoteDesktop + libei/EIS 的合成器原生绝对指针（跨全部显示器），未授权时回退 `uinput`；X11：直接使用 `uinput` 虚拟键盘/绝对指针（Xorg libinput 映射到整个虚拟屏幕） |
 | 显示器 | KDE：`kscreen-doctor -j`；COSMIC：`cosmic-randr list --kdl`；wlroots：`wlr-randr --json`；X11：`xrandr --query`；2 秒轮询变化 |
-| 布局写入（KDE） | `kscreen-doctor output.<name>.position.<x>,<y>` 原子应用，仅改位置；镜像组拒绝写入，写后以 KScreen 实际报告为准 |
-| 剪贴板 | Wayland：`wlr-data-control`（KWin/COSMIC 均提供）；X11：`CLIPBOARD` selection 所有者 + XFixes 所有权事件（无 XFixes 时 200 ms 轮询），大负载走 ICCCM INCR；两端都支持文本、HTML、RTF、PNG、`text/uri-list` 文件 |
+| 布局写入 | KDE：`kscreen-doctor output.<name>.position.<x>,<y>`；X11：`xrandr --output … --pos`；wlroots：`wlr-randr --output … --pos`。仅改位置；镜像组拒绝写入，写后以工具实际报告为准 |
+| 剪贴板 | Wayland：`wlr-data-control`（KWin/COSMIC 均提供）；X11：`CLIPBOARD` selection 所有者 + XFixes 所有权事件（无 XFixes 时 200 ms 轮询，另有每秒 TIMESTAMP 探测同所有者再次复制），大负载走 ICCCM INCR；两端都支持文本、HTML、RTF、PNG、`text/uri-list` 文件 |
 | 音频 | 采集：`parec` 读默认输出的 monitor（PipeWire/PulseAudio 兼容层），48 kHz 浮点立体声；回放：cpal 的 ALSA host（PipeWire 的 `default` PCM）。转发时临时静音默认 sink，原状态写入恢复目录，`finish`/崩溃后自动还原 |
 | 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），对端用 uinput 触摸板重放：目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径 |
 | 远控光标 | 远控期间切换到全透明 Xcursor 主题（`plasma-apply-cursortheme`），返回本机时恢复；原主题写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 |
@@ -33,7 +33,8 @@ AppImage 依赖系统 WebKitGTK 与托盘库（不随 AppImage 打包）：
 - 音频转发额外需要 `parec`/`pactl`（Fedora 的 `pulseaudio-utils`，Debian/Ubuntu 同名包）与
   ALSA 兼容层（PipeWire 用 `pipewire-alsa`；PulseAudio 自带）。缺少时音频按钮会报采集失败，
   键鼠/剪贴板不受影响。
-- KDE 额外需要 `kscreen`（提供 `kscreen-doctor`）；COSMIC 自带 `cosmic-randr`
+- KDE 额外需要 `kscreen`（提供 `kscreen-doctor`）；COSMIC 自带 `cosmic-randr`；
+  wlroots 合成器（sway/niri 等）需要安装 `wlr-randr`（枚举与布局写入都用它）
 - COSMIC 托盘图标显示在面板的 **Status Area** applet 中；如果面板没有该 applet，
   在面板设置里添加（或安装 `cosmic-applet-status-area`，Pop!_OS 默认已带）。
 
@@ -72,8 +73,8 @@ Oink 按环境自动选择后端：设置了 `WAYLAND_DISPLAY` 或
   `uinput` 绝对设备，Xorg 的 libinput 驱动会把它映射到整个虚拟屏幕，因此仍可跨显示器。
 - 剪贴板使用自带的 X11 后端：成为 `CLIPBOARD` 所有者并通过 XFixes 观察所有权变化；
   桌面没有 XFixes 时退化为 200 ms 轮询。超过 128 KiB 的复制/粘贴使用 INCR 分块传输。
-- 布局写入仍只对 KDE 开放（`kscreen-doctor` 在 Plasma X11 会话同样可用）；其它 X11
-  桌面只读。
+- 布局写入：Plasma X11 走 `kscreen-doctor`，其它 X11 桌面走 `xrandr --output … --pos`
+  （需要 `xrandr`，即 `x11-xserver-utils`）。
 - 光标隐藏仍依赖 `plasma-apply-cursortheme`（KDE）；其它 X11 桌面会保持光标可见。
 
 ### 4. 远程控制授权（Wayland 多显示器必需）
@@ -100,7 +101,7 @@ chmod +x Oink_*.AppImage
 如果系统没有 FUSE：`./Oink_*.AppImage --appimage-extract-and-run`。
 
 X11 桌面建议安装 `xrandr`（Fedora 包名 `xrandr`，Debian/Ubuntu 为
-`x11-xserver-utils`）用于显示器枚举；`xdotool` 用于读取初始指针位置，二者缺失时
+`x11-xserver-utils`）用于显示器枚举与布局写入；`xdotool` 用于读取初始指针位置，二者缺失时
 会回退到经验值，不影响共享。
 
 ## 从源码构建（Docker）
@@ -149,8 +150,9 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   回退路径也能跨全部输出；COSMIC 仍可能把它绑定到单个输出。批准 portal
   对话框即可在所有桌面启用跨屏 EIS 注入。
 - **X11 会话**：不支持 portal/EIS（改用 uinput 绝对指针）；没有 XFixes 的 X 服务器只能
-  按 selection 所有者变化检测复制，同一个应用用同一所有者窗口再次复制可能漏检；
-  非 KDE 的 X11 桌面没有光标隐藏与布局写入。
+  按 selection 所有者变化检测复制，并每秒向所有者查询 TIMESTAMP，同一所有者窗口再次复制也能发现
+  （应用不响应 TIMESTAMP 时仍可能漏检）；
+  非 KDE 的 X11 桌面没有光标隐藏（布局写入由 xrandr 提供）。
 - **触摸板手势依赖对端注入能力**：多指接触点只有在对端声明
   `oink.input.contacts/1` 且本地开启“转发手势”（默认开启）时才占用触摸板；
   否则触摸板保持单指移动/双指滚动的旧路径。本机使用时触摸板完全交给合成器（Wayland
@@ -165,7 +167,7 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   另有“刷新布局”按钮，可手动重新拉取组内当前排列。
 - **托盘/菜单**：托盘提供图标与“显示 / 退出”菜单，没有 macOS/Windows 的完整原生菜单；
   COSMIC 需要在面板添加 Status Area applet 才能看到托盘图标。
-- **原生显示器写入**：KDE Plasma（含 Wayland 会话）通过 `kscreen-doctor` 支持**仅位置**的布局写入；COSMIC/wlroots 仍为只读。镜像（clone）组拒绝写入，写入后以 KScreen 实际报告为准。
+- **原生显示器写入**：KDE Plasma（含 Wayland 会话）通过 `kscreen-doctor`、X11 通过 `xrandr`、wlroots（sway/niri 等，需 `wlr-randr`）通过 `wlr-randr` 支持**仅位置**的布局写入；COSMIC 仍为只读（`cosmic-randr` 没有位置接口）。镜像（clone）组拒绝写入，写入后以对应工具实际报告为准。
 - **热拔插**：USB/蓝牙键盘或触摸板在按键、手势进行中被拔出时，内核不会再发对应的抬起事件，对端可能保持按下状态直到下一次操作。正常抬起、切换本机/远端、停止共享都会正确释放。
 - **自动更新**：更新通道仍只面向 macOS/Windows。
 

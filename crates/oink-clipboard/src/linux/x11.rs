@@ -3,9 +3,11 @@
 //! X11 has no clipboard daemon API: a client publishes by becoming the owner of
 //! the `CLIPBOARD` selection and answering `SelectionRequest` events, and it
 //! observes changes through the XFixes selection events (with ownership
-//! polling as a fallback). One worker thread owns the connection so serving,
-//! watching and incremental transfers share a single event stream; publication
-//! commands arrive over a channel.
+//! polling as a fallback). XFixes does not report a second copy by the same
+//! owner window, so the worker also probes the selection TIMESTAMP once per
+//! second. One worker thread owns the connection so serving, watching and
+//! incremental transfers share a single event stream; publication commands
+//! arrive over a channel.
 //!
 //! The worker deliberately mirrors the Wayland backend's contract: a change is
 //! counted only after the new selection has been read back, so the counter a
@@ -58,6 +60,10 @@ const TARGET_TIMEOUT: Duration = Duration::from_secs(1);
 const INCR_TIMEOUT: Duration = Duration::from_secs(2);
 const PUBLISH_TIMEOUT: Duration = Duration::from_millis(800);
 const OWNER_POLL: Duration = Duration::from_millis(200);
+/// XFixes reports owner changes, not another copy by the same owner window.
+/// Ask the owner for its TIMESTAMP this often to catch that case.
+const PROBE_INTERVAL: Duration = Duration::from_secs(1);
+const PROBE_TIMEOUT: Duration = Duration::from_millis(100);
 const SERVER_TIME_TIMEOUT: Duration = Duration::from_millis(300);
 /// Above this the selection server switches to an INCR transfer.
 const INCR_THRESHOLD: usize = 128 * 1024;
@@ -119,6 +125,7 @@ struct Atoms {
     password_hint: Atom,
     selection_properties: [Atom; 8],
     time_property: Atom,
+    probe_property: Atom,
 }
 impl Atoms {
     fn intern(conn: &RustConnection) -> Result<Self, ClipboardError> {
@@ -155,6 +162,7 @@ impl Atoms {
                 atom(b"OINK_SELECTION7")?,
             ],
             time_property: atom(b"OINK_TIME")?,
+            probe_property: atom(b"OINK_CLIP_TIME")?,
         })
     }
 
@@ -405,7 +413,9 @@ struct Worker {
     pending_publish: Option<Reply>,
     xfixes: bool,
     last_owner: Window,
+    last_timestamp: Timestamp,
     next_poll: Instant,
+    next_probe: Instant,
     property_serial: u64,
 }
 
@@ -436,21 +446,30 @@ impl Worker {
         .check()
         .map_err(platform)?;
         // XFixes rejects requests until the client has negotiated a version.
-        let xfixes = match query_xfixes(&conn) {
-            Ok(()) => match conn
-                .xfixes_select_selection_input(root, atoms.clipboard, xfixes::SelectionEventMask::SET_SELECTION_OWNER)
-                .map_err(|error| error.to_string())
-                .and_then(|cookie| cookie.check().map_err(|error| error.to_string()))
-            {
-                Ok(()) => true,
+        let xfixes = if oink_foundation::debug_env!(os "OINK_X11_NO_XFIXES").is_some() {
+            info!("XFixes disabled by OINK_X11_NO_XFIXES; polling the X11 clipboard owner");
+            false
+        } else {
+            match query_xfixes(&conn) {
+                Ok(()) => match conn
+                    .xfixes_select_selection_input(
+                        root,
+                        atoms.clipboard,
+                        xfixes::SelectionEventMask::SET_SELECTION_OWNER,
+                    )
+                    .map_err(|error| error.to_string())
+                    .and_then(|cookie| cookie.check().map_err(|error| error.to_string()))
+                {
+                    Ok(()) => true,
+                    Err(error) => {
+                        info!(%error, "XFixes unavailable; polling the X11 clipboard owner");
+                        false
+                    }
+                },
                 Err(error) => {
                     info!(%error, "XFixes unavailable; polling the X11 clipboard owner");
                     false
                 }
-            },
-            Err(error) => {
-                info!(%error, "XFixes unavailable; polling the X11 clipboard owner");
-                false
             }
         };
         let mut worker = Self {
@@ -465,7 +484,9 @@ impl Worker {
             pending_publish: None,
             xfixes,
             last_owner: 0,
+            last_timestamp: 0,
             next_poll: Instant::now(),
+            next_probe: Instant::now() + PROBE_INTERVAL,
             property_serial: 0,
         };
         // Observe whatever the user copied before Oink started.
@@ -499,6 +520,9 @@ impl Worker {
             self.drive_read();
             if let Err(error) = self.poll_owner() {
                 debug!(%error, "X11 clipboard owner poll failed");
+            }
+            if let Err(error) = self.probe_selection_timestamp() {
+                debug!(%error, "X11 clipboard timestamp probe failed");
             }
             if idle {
                 std::thread::sleep(IDLE);
@@ -554,6 +578,7 @@ impl Worker {
         if event.owner == 0 {
             self.clear_snapshot();
             self.last_owner = 0;
+            self.last_timestamp = 0;
             return Ok(());
         }
         if event.owner == self.window
@@ -569,6 +594,7 @@ impl Worker {
         } else {
             event.timestamp
         };
+        self.last_timestamp = timestamp;
         self.begin_read(event.owner, timestamp);
         Ok(())
     }
@@ -582,8 +608,12 @@ impl Worker {
             .map_err(platform)?
             .owner;
         self.last_owner = owner;
-        if owner != 0 {
-            self.begin_read(owner, 0);
+        if owner != 0 && self.read.is_none() {
+            // Learn the timestamp first so the periodic probe knows which
+            // revision the initial read captured.
+            let timestamp = self.fetch_selection_timestamp()?.unwrap_or(0);
+            self.last_timestamp = timestamp;
+            self.begin_read(owner, timestamp);
         }
         Ok(())
     }
@@ -606,11 +636,98 @@ impl Worker {
         }
         self.last_owner = owner;
         if owner == 0 {
+            self.last_timestamp = 0;
             self.clear_snapshot();
         } else {
-            self.begin_read(owner, 0);
+            let timestamp = self.fetch_selection_timestamp()?.unwrap_or(0);
+            self.last_timestamp = timestamp;
+            self.begin_read(owner, timestamp);
         }
         Ok(())
+    }
+
+    /// XFixes reports ownership changes but not a second copy by the same
+    /// owner window; poll the selection TIMESTAMP so such a copy still reaches
+    /// the peer. Skipped while a read is in flight or while Oink itself owns
+    /// the selection.
+    fn probe_selection_timestamp(&mut self) -> Result<(), ClipboardError> {
+        if Instant::now() < self.next_probe {
+            return Ok(());
+        }
+        self.next_probe = Instant::now() + PROBE_INTERVAL;
+        if self.read.is_some() {
+            return Ok(());
+        }
+        let owner = self
+            .conn
+            .get_selection_owner(self.atoms.clipboard)
+            .map_err(platform)?
+            .reply()
+            .map_err(platform)?
+            .owner;
+        if owner == 0 || owner == self.window || owner != self.last_owner {
+            return Ok(());
+        }
+        let Some(timestamp) = self.fetch_selection_timestamp()? else {
+            return Ok(());
+        };
+        if self.last_timestamp == 0 {
+            self.last_timestamp = timestamp;
+        } else if timestamp != self.last_timestamp && owner == self.last_owner && self.read.is_none() {
+            debug!(
+                timestamp,
+                previous = self.last_timestamp,
+                "X11 clipboard timestamp changed under the same owner"
+            );
+            self.last_timestamp = timestamp;
+            self.begin_read(owner, timestamp);
+        }
+        Ok(())
+    }
+
+    /// Ask the current owner for its selection TIMESTAMP. Returns `None` when
+    /// the owner refuses the conversion or does not answer in time.
+    fn fetch_selection_timestamp(&mut self) -> Result<Option<Timestamp>, ClipboardError> {
+        let property = self.atoms.probe_property;
+        let _ = self.conn.delete_property(self.window, property);
+        if let Err(error) =
+            self.conn
+                .convert_selection(self.window, self.atoms.clipboard, self.atoms.timestamp, property, 0u32)
+        {
+            debug!(%error, "X11 clipboard timestamp conversion failed");
+            return Ok(None);
+        }
+        let _ = self.conn.flush();
+        let deadline = Instant::now() + PROBE_TIMEOUT;
+        while Instant::now() < deadline {
+            while let Ok(Some(event)) = self.conn.poll_for_event() {
+                if let Event::SelectionNotify(notify) = &event
+                    && notify.requestor == self.window
+                    && notify.selection == self.atoms.clipboard
+                    && notify.target == self.atoms.timestamp
+                {
+                    if notify.property == 0 {
+                        return Ok(None);
+                    }
+                    let reply = self
+                        .conn
+                        .get_property(true, self.window, notify.property, AtomEnum::ANY, 0, 1)
+                        .map_err(platform)?
+                        .reply()
+                        .map_err(platform)?;
+                    return Ok(reply
+                        .value32()
+                        .and_then(|mut values| values.next())
+                        .filter(|timestamp| *timestamp != 0));
+                }
+                if let Err(error) = self.handle_event(event) {
+                    debug!(%error, "X11 clipboard event during timestamp probe");
+                }
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let _ = self.conn.delete_property(self.window, property);
+        Ok(None)
     }
 
     fn begin_read(&mut self, owner: Window, owner_timestamp: Timestamp) {
@@ -1371,6 +1488,141 @@ mod tests {
             assert!(Instant::now() < deadline, "large selection read back in time");
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    /// Same-owner re-copy: XFixes does not report it, so the worker probes the
+    /// selection TIMESTAMP. `OINK_X11_NO_XFIXES=1` additionally forces the
+    /// owner-polling fallback path.
+    #[test]
+    fn x11_same_owner_recopy_is_detected_when_requested() {
+        if std::env::var_os("OINK_X11_CLIP_TEST").is_none() || std::env::var_os("DISPLAY").is_none() {
+            return;
+        }
+        init_logs();
+        let backend = backend().expect("X11 clipboard backend");
+        let first = b"oink same-owner first".to_vec();
+        let second = b"oink same-owner second".to_vec();
+        let (updates, update_rx) = mpsc::channel::<(Vec<u8>, Timestamp)>();
+        let (ready, owner_ready) = mpsc::channel::<()>();
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = Arc::clone(&stop);
+        let first_for_thread = first.clone();
+        let thread = std::thread::Builder::new()
+            .name("oink-x11-owner-test".into())
+            .spawn(move || {
+                let Ok((conn, screen_num)) = x11rb::connect(None) else {
+                    return;
+                };
+                let root = conn.setup().roots[screen_num].root;
+                let Ok(atoms) = Atoms::intern(&conn) else {
+                    return;
+                };
+                let Ok(window) = conn.generate_id() else {
+                    return;
+                };
+                if conn
+                    .create_window(
+                        COPY_DEPTH_FROM_PARENT,
+                        window,
+                        root,
+                        0,
+                        0,
+                        1,
+                        1,
+                        0,
+                        WindowClass::INPUT_OUTPUT,
+                        COPY_FROM_PARENT,
+                        &CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE | EventMask::STRUCTURE_NOTIFY),
+                    )
+                    .is_err()
+                {
+                    return;
+                }
+                let timestamp = server_time_once(&conn, window, atoms.time_property);
+                if conn.set_selection_owner(window, atoms.clipboard, timestamp).is_err() {
+                    return;
+                }
+                let _ = conn.flush();
+                let mut server = Server {
+                    served: Some(Served {
+                        data: vec![(atoms.utf8_string, Arc::from(first_for_thread))],
+                        targets: vec![atoms.utf8_string],
+                        timestamp,
+                    }),
+                    incr: HashMap::new(),
+                };
+                let _ = ready.send(());
+                while !thread_stop.load(Ordering::Acquire) {
+                    while let Ok((text, timestamp)) = update_rx.try_recv() {
+                        server.served = Some(Served {
+                            data: vec![(atoms.utf8_string, Arc::from(text))],
+                            targets: vec![atoms.utf8_string],
+                            timestamp,
+                        });
+                        let _ = conn.set_selection_owner(window, atoms.clipboard, timestamp);
+                        let _ = conn.flush();
+                    }
+                    while let Ok(Some(event)) = conn.poll_for_event() {
+                        match event {
+                            Event::SelectionRequest(event) => {
+                                let _ = server.serve(&conn, &atoms, event);
+                            }
+                            Event::PropertyNotify(event) if event.state == Property::DELETE => {
+                                let _ = server.property_deleted(&conn, event.window, event.atom);
+                            }
+                            Event::SelectionClear(event) if event.selection == atoms.clipboard => {
+                                return;
+                            }
+                            _ => {}
+                        }
+                    }
+                    let _ = conn.flush();
+                    std::thread::sleep(IDLE);
+                }
+            })
+            .expect("owner thread");
+        owner_ready.recv_timeout(Duration::from_secs(2)).expect("owner ready");
+        let wait_for = |expected: &str, seconds: u64| {
+            let deadline = Instant::now() + Duration::from_secs(seconds);
+            loop {
+                let snapshot = backend.read().expect("read snapshot");
+                if snapshot
+                    .items
+                    .iter()
+                    .any(|item| matches!(item, ClipData::Text(value) if value == expected))
+                {
+                    return;
+                }
+                assert!(Instant::now() < deadline, "selection did not become {expected:?}");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        wait_for(std::str::from_utf8(&first).unwrap(), 3);
+
+        let (timestamp_conn, timestamp_screen) = x11rb::connect(None).expect("timestamp connection");
+        let timestamp_window = timestamp_conn.generate_id().expect("timestamp window");
+        timestamp_conn
+            .create_window(
+                COPY_DEPTH_FROM_PARENT,
+                timestamp_window,
+                timestamp_conn.setup().roots[timestamp_screen].root,
+                0,
+                0,
+                1,
+                1,
+                0,
+                WindowClass::INPUT_OUTPUT,
+                COPY_FROM_PARENT,
+                &CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE),
+            )
+            .expect("create timestamp window");
+        let atoms = Atoms::intern(&timestamp_conn).expect("timestamp atoms");
+        let timestamp = server_time_once(&timestamp_conn, timestamp_window, atoms.time_property);
+        assert_ne!(timestamp, 0, "server timestamp");
+        updates.send((second.clone(), timestamp)).expect("send update");
+        wait_for(std::str::from_utf8(&second).unwrap(), 6);
+        stop.store(true, Ordering::Release);
+        let _ = thread.join();
     }
 
     #[test]
