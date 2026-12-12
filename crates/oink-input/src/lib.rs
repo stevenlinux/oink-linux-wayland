@@ -85,6 +85,10 @@ pub fn native_key_supported(os: &str, code: KeyCode) -> bool {
     match os {
         "macos" => mac_keymap::hid_to_mac(code).is_some() || mac_keymap::hid_to_nx(code).is_some(),
         "windows" => win_keymap::lookup_hid(code).is_some(),
+        // The Linux key table is built from evdev constants, which only exist
+        // on Linux targets. Elsewhere a Linux peer's key support is reported
+        // conservatively as unknown rather than duplicating the table.
+        #[cfg(not(any(target_os = "macos", windows)))]
         "linux" => linux::native_key_supported(code),
         _ => false,
     }
