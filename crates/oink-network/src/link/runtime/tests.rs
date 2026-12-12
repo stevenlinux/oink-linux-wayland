@@ -68,7 +68,10 @@ async fn manual_query_closed_udp_port_returns_a_terminal_probe_error() {
     let vacant = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
     let address = vacant.local_addr().unwrap();
     drop(vacant);
-    let result = timeout(Duration::from_secs(1), a.probe_address(address)).await;
+    // The probe's own budget is five seconds. Some CI networks deliver no
+    // ICMP port-unreachable for loopback, so the outer watchdog must cover
+    // that budget instead of assuming the fast refusal path.
+    let result = timeout(Duration::from_secs(6), a.probe_address(address)).await;
     a.stop().await;
     assert!(matches!(
         result.expect("closed target must finish"),
