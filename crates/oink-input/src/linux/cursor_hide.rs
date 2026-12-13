@@ -1,9 +1,14 @@
 //! 远控期间隐藏本机光标。
 //!
-//! Wayland 没有客户端可用的“隐藏光标”请求；KWin 的 hidecursor 效果只在空闲后
-//! 隐藏，任何指针移动（包括注入的移动）都会让它重新出现，所以这里改用光标主题：
-//! 按当前主题的光标名生成一套全透明的 Xcursor，远控时通过
-//! `plasma-apply-cursortheme` 切换过去，回到本机时切回原主题。
+//! X11 会话用 XFixes 在根窗口上隐藏光标；隐藏属于这个 X 连接，连接关闭
+//! （包括进程崩溃）时服务器会自动恢复，因此不需要恢复日志。指针本身还会在
+//! 移交时停到 `park`（见 `linux::LinuxInput::set_mode`）。
+//!
+//! Wayland 没有客户端可用的全局“隐藏光标”请求；KWin 的 hidecursor 效果只在
+//! 空闲后隐藏，任何指针移动（包括注入的移动）都会让它重新出现，所以这里改用
+//! 光标主题：按当前主题的光标名生成一套全透明的 Xcursor，远控时通过
+//! `plasma-apply-cursortheme` 切换过去，回到本机时切回原主题。Wayland 下
+//! 指针的停靠由 EIS/uinput 注入器完成，和隐藏走不同路径。
 //!
 //! 切换前的主题写进 `~/.cache/oink/cursor-theme`；进程崩溃后，下一次启动
 //! （[`recover`] 在输入后端构造时调用，也在每次 [`HiddenCursor::hide`] 前调用）
@@ -13,6 +18,13 @@ use std::{
     env, fs,
     path::PathBuf,
     process::{Command, Stdio},
+};
+
+use oink_foundation::desktop::LinuxSession;
+use x11rb::{
+    connection::Connection as _,
+    protocol::{xfixes::ConnectionExt as _, xproto::Window},
+    rust_connection::RustConnection,
 };
 
 const THEME: &str = "oink-hidden";
@@ -68,16 +80,99 @@ const FALLBACK_NAMES: &[&str] = &[
     "split_h",
 ];
 
-pub(crate) struct HiddenCursor {
+pub(crate) enum HiddenCursor {
+    X11(Box<X11Cursor>),
+    Theme(ThemeCursor),
+}
+
+impl HiddenCursor {
+    /// Hides the pointer with the mechanism the session actually supports.
+    /// A run that died with the transparent theme applied is repaired first.
+    pub(crate) fn hide() -> Result<Self, String> {
+        if oink_foundation::desktop::linux_session() == LinuxSession::X11 {
+            match X11Cursor::hide() {
+                Ok(cursor) => return Ok(Self::X11(Box::new(cursor))),
+                Err(error) => tracing::warn!(%error, "XFixes cursor hiding failed; trying a cursor theme"),
+            }
+        }
+        ThemeCursor::hide().map(Self::Theme)
+    }
+
+    pub(crate) fn show(&mut self) {
+        match self {
+            Self::X11(cursor) => cursor.show(),
+            Self::Theme(cursor) => cursor.show(),
+        }
+    }
+}
+
+impl Drop for HiddenCursor {
+    fn drop(&mut self) {
+        self.show();
+    }
+}
+
+/// XFixes hide on the root window covers every window on the screen. The hide
+/// is per (client, window) and is released when this connection closes, so a
+/// crash cannot leave the user without a pointer.
+pub(crate) struct X11Cursor {
+    conn: RustConnection,
+    root: Window,
+    shown: bool,
+}
+
+impl X11Cursor {
+    fn hide() -> Result<Self, String> {
+        let (conn, screen_num) = x11rb::connect(None).map_err(|error| format!("connect X11: {error}"))?;
+        let root = conn
+            .setup()
+            .roots
+            .get(screen_num)
+            .ok_or("X11 screen is missing from the connection setup")?
+            .root;
+        conn.xfixes_query_version(5, 0)
+            .map_err(|error| format!("XFixes query: {error}"))?
+            .reply()
+            .map_err(|error| format!("XFixes unavailable: {error}"))?;
+        conn.xfixes_hide_cursor(root)
+            .map_err(|error| format!("XFixes hide: {error}"))?
+            .check()
+            .map_err(|error| format!("XFixes hide: {error}"))?;
+        conn.flush().map_err(|error| format!("XFixes flush: {error}"))?;
+        Ok(Self {
+            conn,
+            root,
+            shown: false,
+        })
+    }
+
+    fn show(&mut self) {
+        if self.shown {
+            return;
+        }
+        self.shown = true;
+        // Best effort: dropping the connection also releases the hide.
+        let _ = self.conn.xfixes_show_cursor(self.root).map(|cookie| cookie.check());
+        let _ = self.conn.flush();
+    }
+}
+
+impl Drop for X11Cursor {
+    fn drop(&mut self) {
+        self.show();
+    }
+}
+
+pub(crate) struct ThemeCursor {
     previous: String,
     active: bool,
     journal: Option<PathBuf>,
 }
 
-impl HiddenCursor {
+impl ThemeCursor {
     /// Installs the invisible theme and switches to it. A run that died with
     /// the theme still applied is repaired first.
-    pub(crate) fn hide() -> Result<Self, String> {
+    fn hide() -> Result<Self, String> {
         recover();
         let previous = current_theme();
         if previous == THEME {
@@ -108,7 +203,7 @@ impl HiddenCursor {
         })
     }
 
-    pub(crate) fn show(&mut self) {
+    fn show(&mut self) {
         if !self.active {
             return;
         }
@@ -121,7 +216,7 @@ impl HiddenCursor {
     }
 }
 
-impl Drop for HiddenCursor {
+impl Drop for ThemeCursor {
     fn drop(&mut self) {
         self.show();
     }
@@ -169,7 +264,7 @@ fn icon_roots() -> Vec<PathBuf> {
         roots.push(PathBuf::from(&home).join(".local/share/icons"));
     }
     if let Some(home) = env::var_os("HOME") {
-        roots.push(PathBuf::from(home).join(".icons"));
+        roots.push(PathBuf::from(&home).join(".icons"));
     }
     roots.push(PathBuf::from("/usr/share/icons"));
     roots
@@ -334,11 +429,38 @@ mod tests {
         if std::env::var_os("OINK_CURSOR_SELFTEST").is_none() {
             return;
         }
-        let mut cursor = HiddenCursor::hide().expect("hide the local cursor");
+        let mut cursor = ThemeCursor::hide().expect("hide the local cursor");
         println!("hidden, theme is now {}", current_theme());
         std::thread::sleep(std::time::Duration::from_secs(2));
         cursor.show();
         println!("restored, theme is now {}", current_theme());
         assert_eq!(current_theme(), cursor.previous);
+    }
+
+    /// Live X11 probe. Run under Xvfb or an Xorg session:
+    ///   OINK_X11_CURSOR_SELFTEST=1 DISPLAY=:99 cargo test -p oink-input --lib x11_cursor_selftest -- --nocapture
+    #[test]
+    fn x11_cursor_selftest() {
+        if std::env::var_os("OINK_X11_CURSOR_SELFTEST").is_none() {
+            return;
+        }
+        let mut cursor = X11Cursor::hide().expect("hide the X11 pointer");
+        // A separate client can still warp while the hide is held; XFixes
+        // hiding changes visibility, not pointer motion.
+        use x11rb::protocol::xproto::ConnectionExt as _;
+        let (conn, screen_num) = x11rb::connect(None).expect("second X11 connection");
+        let root = conn.setup().roots[screen_num].root;
+        conn.warp_pointer(x11rb::NONE, root, 0, 0, 0, 0, 40, 50)
+            .expect("warp request")
+            .check()
+            .expect("warp reply");
+        conn.flush().expect("flush warp");
+        let position = conn
+            .query_pointer(root)
+            .expect("query pointer")
+            .reply()
+            .expect("pointer reply");
+        assert_eq!((position.root_x, position.root_y), (40, 50));
+        cursor.show();
     }
 }

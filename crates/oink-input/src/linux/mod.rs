@@ -505,6 +505,10 @@ impl InputBackend for LinuxInput {
     }
 
     fn set_mode(&self, mode: CaptureMode) -> Result<(), InputError> {
+        let park = match mode {
+            CaptureMode::Remote { park } => Some(park),
+            CaptureMode::Local => None,
+        };
         {
             let mut hidden = self
                 .shared
@@ -528,6 +532,16 @@ impl InputBackend for LinuxInput {
             }
         }
         *self.shared.mode.lock().unwrap_or_else(|error| error.into_inner()) = mode;
+        // The capture contract says the local pointer stops at `park`. Park it
+        // with the same injector that moved it during local control: EIS when
+        // the compositor granted it, uinput otherwise. One absolute motion is
+        // enough; afterwards the grabbed devices feed the remote machine, so
+        // nothing moves the local pointer again.
+        if let Some(park) = park {
+            let park = self.shared.clamp(park);
+            self.shared.set_cursor(park);
+            self.shared.pointer_move(park);
+        }
         self.shared.wake();
         Ok(())
     }

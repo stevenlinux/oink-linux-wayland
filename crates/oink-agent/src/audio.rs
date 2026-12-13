@@ -305,10 +305,9 @@ impl AudioPlatform for SystemAudio {
         };
         #[cfg(target_os = "linux")]
         let capture = {
-            if scope == CaptureScope::Global {
-                return Err("global capture scope needs a macOS system tap".into());
-            }
-            Capture::start_encoded(encoder, mute_source, self.recovery_dir.clone())
+            // Global scope mixes every sink's monitor in-process; it does not
+            // create a virtual sink or reroute the user's audio.
+            Capture::start_encoded(encoder, mute_source, self.recovery_dir.clone(), scope)
         };
         #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
         let capture: Result<Capture, String> = {

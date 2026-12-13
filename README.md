@@ -31,9 +31,9 @@ Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (
 | Display enumeration | KDE `kscreen-doctor -j`, COSMIC `cosmic-randr list --kdl`, wlroots `wlr-randr --json`, X11 `xrandr --query`; 2 s polling; manual **Refresh layout** button | ✅ Tested |
 | Layout write | KDE `kscreen-doctor output.<name>.position.<x>,<y>`, X11 `xrandr --output … --pos`, wlroots `wlr-randr --output … --pos`, COSMIC `cosmic-randr position <name> <x> <y>` (negative origins refused because cosmic-randr renormalizes them); positions only, clone groups refused, reads back the tool's report | ✅ KScreen on KDE; xrandr under Xvfb; wlr-randr under headless sway; COSMIC unit-tested only |
 | Clipboard | Wayland `wlr-data-control` via `wl-clipboard-rs`; X11 `CLIPBOARD` owner/server with XFixes ownership events, a 200 ms owner poll fallback plus a 1 s TIMESTAMP probe for same-owner re-copies, and ICCCM INCR for large transfers. Both offer text, HTML, RTF, PNG and `text/uri-list` | ✅ Wayland tested on KDE/COSMIC; X11 roundtrip, INCR and file lists verified under Xvfb |
-| Audio | Capture: `parec` on the default output's monitor (PipeWire/PulseAudio), 48 kHz f32 stereo; playback: cpal ALSA output; source mute with a crash-recovery journal | ✅ Host smoke test (loopback playback open at 128 frames, monitor capture verified) |
+| Audio | Capture: `parec` on the default output's monitor, or in `global` scope one monitor per sink mixed in-process at 48 kHz f32 stereo (no virtual sink, no rerouting); playback: cpal ALSA output; source mute with a crash-recovery journal (sinks whose monitor follows the sink volume, e.g. PulseAudio or pulse-created virtual sinks, stay audible so forwarding is never silenced) | ✅ Host smoke test (loopback playback open at 128 frames); global scope verified with a temporary second sink — a tone on the non-default sink peaked at −6 dBFS, while default scope heard digital silence; muted hardware-sink capture still peaked at −6 dBFS and the mute state was restored |
 | Touchpad gestures | Multi-finger contacts forwarded as raw MT frames (`oink.input.contacts/1`); the receiver replays them on a real uinput touchpad (MT slots, `BTN_TOOL_*` finger-count bits, 100×70 mm) so its compositor runs scroll, pinch, rotate and three/four-finger swipes itself. Single-finger movement stays on the pointer path. Windows and capable Linux receivers use native contacts; macOS receivers keep mapped gestures | ✅ Replay verified at the libinput level (pinch recognized); a two-node QUIC integration test covers pairing, capability negotiation and injection; physical two-machine gestures still need a hardware pass |
-| Cursor hiding | Switches to a fully transparent Xcursor theme while the pointer is remote and restores the previous theme on return; the original theme survives a crash via `~/.cache/oink/cursor-theme` | ✅ Tested on KDE |
+| Cursor hiding | X11: `XFixesHideCursor` on the root window (any X11 desktop) plus a one-shot park at the handoff point; Wayland: fully transparent Xcursor theme via `plasma-apply-cursortheme` (KDE), pointer parked through the existing EIS/uinput injector; the original theme survives a crash via `~/.cache/oink/cursor-theme` | ✅ X11 XFixes path verified under Xvfb; KDE theme path tested on KDE |
 | File transfer drop zone | Tray **File transfer…** or `--drop` opens a small always-on-top window; dropping files publishes them as `text/uri-list` on the local clipboard, and the ordinary clipboard sync carries them to the peer for pasting. Wayland forbids injecting drags into other apps, but allows dropping into our own window | ✅ Implemented |
 | File clipboard | Remote files are downloaded to `~/.cache/oink/clipboard-files/` and published as **local** `text/uri-list` paths; copied PNG files are also offered as `image/png`; selections up to 8 GiB (verified with a 556 MiB archive) | ✅ Tested both directions |
 | Pairing | Six-digit code flow, stale-revision refresh/retry after cancel or reconnect, live pairing events | ✅ Implemented |
@@ -44,7 +44,7 @@ Oink is a peer-to-peer software KVM: one set of keyboard, mouse, clipboard and (
 **Not available on Linux yet**
 
 - Native cross-device **drag and drop**: Wayland does not let a normal client observe another app's drag session or inject one into another app, and XWayland has no Xdnd-to-Wayland drag bridge (`xwayland-selection.c` only handles clipboard selection, it never calls `wl_data_device.start_drag`). Use **Ctrl+C / Ctrl+V** instead; files and images are transferred by the clipboard.
-- Native application menus, update channel, global cursor *locking* (the cursor can be made invisible, but not frozen).
+- Native application menus, update channel, and continuous cursor freezing on Wayland: the pointer is made invisible (KDE theme) and parked once at the handoff point through EIS/uinput, but a normal Wayland client cannot keep rewriting the compositor pointer. Games that render their own cursor keep drawing it. X11 sessions hide the pointer through XFixes and park it the same way.
 
 ### Tested systems
 
@@ -128,9 +128,9 @@ Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原�
 | 显示器枚举 | KDE `kscreen-doctor -j`、COSMIC `cosmic-randr list --kdl`、wlroots `wlr-randr --json`、X11 `xrandr --query`；2 秒轮询；排列页有**刷新布局**按钮 | ✅ 已验证 |
 | 布局写入 | KDE `kscreen-doctor output.<name>.position.<x>,<y>`；X11 `xrandr --output … --pos`；wlroots `wlr-randr --output … --pos`；COSMIC `cosmic-randr position <name> <x> <y>`（负原点会被 cosmic-randr 平移，故拒绝）；仅改位置，镜像组拒绝，写后以工具实际报告为准 | ✅ KDE、Xvfb 与 headless sway 已验证；COSMIC 仅单测 |
 | 剪贴板 | Wayland `wlr-data-control`（`wl-clipboard-rs`）；X11 `CLIPBOARD` 所有者/服务端 + XFixes 所有权事件（无扩展时 200 ms 轮询，并每秒探测 TIMESTAMP 以发现同所有者再次复制），大数据走 ICCCM INCR。两端都支持文本、HTML、RTF、PNG、`text/uri-list` | ✅ Wayland 已在 KDE/COSMIC 验证；X11 往返、INCR 与文件列表已在 Xvfb 验证 |
-| 音频 | 采集：`parec` 读默认输出的 monitor（PipeWire/PulseAudio），48 kHz 浮点立体声；回放：cpal 的 ALSA 输出；转发时临时静音源端点，原状态写入带崩溃恢复的 journal | ✅ 本机冒烟验证（128 帧回放通路、monitor 采集） |
+| 音频 | 采集：`parec` 读默认输出的 monitor；选“全局”时给每个 sink 各开一个 monitor，在本进程内按 10 ms 块混音（不创建虚拟 sink、不重路由用户音频），48 kHz 浮点立体声；回放：cpal 的 ALSA 输出；转发时临时静音被采集的 sink，原状态写入带崩溃恢复的 journal（monitor 跟随音量的 sink 保持本机可听，避免把转发流一起静音） | ✅ 本机冒烟验证（128 帧回放通路）；全局范围用临时第二 sink 验证：非默认 sink 上的测试音采集峰值 −6 dBFS，默认范围听到数字静音；硬件 sink 静音期间采集仍有 −6 dBFS，结束后静音状态已还原 |
 | 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），接收端用真实形态的 uinput 触摸板重放（MT 槽、`BTN_TOOL_*` 计数位、100×70 mm），目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径。Windows 与声明容量的 Linux 接收端走原生 contacts，macOS 接收端保持映射手势 | ✅ libinput 层已验证重放（能识别捏合）；双节点 QUIC 集成测试覆盖配对、能力协商与注入；真实两机硬件手势仍待走查 |
-| 远控光标 | 远控期间切换到全透明 Xcursor 主题，返回本机时恢复原主题；原主题写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 | ✅ KDE 已验证 |
+| 远控光标 | X11：在根窗口上调用 XFixes 隐藏光标（覆盖任何 X11 桌面），移交时把指针停到 park；Wayland：切换到全透明 Xcursor 主题（`plasma-apply-cursortheme`，KDE），指针通过 EIS/uinput 注入器停到 park。X11 的隐藏随连接关闭自动恢复；主题原值写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 | ✅ X11 XFixes 路径在 Xvfb 下验证；KDE 主题路径已在 KDE 上验证 |
 | 文件传送区 | 托盘「文件传送区…」或 `--drop` 打开置顶小窗口；把文件拖进去后发布成本地剪贴板 `text/uri-list`，现有同步管线送到对端，在另一台电脑粘贴即可。Wayland 禁止向其它应用注入拖拽，但允许拖进我们自己的窗口 | ✅ 已实现 |
 | 文件剪贴板 | 远端文件会下载到 `~/.cache/oink/clipboard-files/`，再以**本地真实路径**的 `text/uri-list` 发布；复制的 PNG 还会额外提供 `image/png`；单次选择最大 8 GiB（已用 556 MiB 压缩包验证） | ✅ 双向已验证 |
 | 配对 | 六位码流程；取消配对/重连后遇到 `StateChanged`/`StaleRevision` 自动刷新并用最新 revision 重试；配对事件实时推送 | ✅ 已实现 |
@@ -141,7 +141,7 @@ Oink 是一个点对点软件 KVM：一套键盘、鼠标、剪贴板（在原�
 **Linux 上暂不可用**
 
 - **原生跨设备拖放**：Wayland 不允许普通客户端监视其他应用的拖拽会话，也不允许向其他应用注入拖拽；XWayland 也没有把 X11 Xdnd 桥接成 Wayland drag 的实现（`xwayland-selection.c` 只处理剪贴板选择，从不调用 `wl_data_device.start_drag`）。请用 **Ctrl+C / Ctrl+V**；文件与图片会通过剪贴板传输。
-- 原生应用菜单、更新通道、全局光标**锁定**（光标可以隐藏，但不能冻结）。
+- 原生应用菜单、更新通道，以及 Wayland 下持续**冻结**光标：光标可以隐藏（KDE 主题）并在移交时通过 EIS/uinput 停到 park 一次，但普通 Wayland 客户端无法持续改写合成器指针。使用内置光标（自行绘制）的游戏仍会显示光标。X11 会话用 XFixes 隐藏，同样只停靠一次。
 
 ### 测试过的系统
 

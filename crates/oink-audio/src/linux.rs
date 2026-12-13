@@ -1,20 +1,23 @@
 //! Linux（PipeWire / PulseAudio）：系统输出采集与 cpal 回放。
 //!
-//! 采集走 `parec`（pulse 兼容层；PipeWire 自带）：读默认 sink 的 monitor 源，
-//! 32 位浮点交错立体声、48 kHz，按 10 ms 块喂给编码器。PipeWire 没有 sink 时
-//! 回退 `pw-record --target=<sink>`。回放走 cpal 的 ALSA host（`default` PCM 由
+//! 采集走 `parec`（pulse 兼容层；PipeWire 自带）：`default_output` 范围读默认
+//! sink 的 monitor 源；`global` 范围给每个 sink 各开一个 monitor 源，在本进程
+//! 内按 10 ms 块混音，因此不需要创建虚拟 sink、也不重路由用户音频。格式统一为
+//! 32 位浮点交错立体声、48 kHz。PipeWire 没有 pulse 兼容层时回退
+//! `pw-record --target=<sink>`。回放走 cpal 的 ALSA host（`default` PCM 由
 //! PipeWire 提供）。
 //!
-//! 采集不切换默认 sink。`mute` 会临时静音默认 sink，并把原状态写进恢复目录；
-//! `finish`/`Drop` 还原，进程崩溃后下一次 `start_encoded` 也会先还原。
+//! 采集不切换默认 sink。`mute` 会临时静音被采集的 sink，并把原状态写进恢复
+//! 目录；`finish`/`Drop` 还原，进程崩溃后下一次 `start_encoded` 也会先还原。
 
 use std::{
+    collections::{BTreeSet, VecDeque},
     fs,
     io::{self, Read},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
-        Arc, Mutex,
+        Arc, Condvar, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     thread::{self, JoinHandle},
@@ -24,7 +27,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    CaptureInfo,
+    CaptureInfo, CaptureScope,
     source::{Encoder, Stamp},
 };
 
@@ -40,114 +43,159 @@ const BLOCK_BYTES: usize = BLOCK_SAMPLES * std::mem::size_of::<f32>();
 // Capture
 // ---------------------------------------------------------------------------
 
+/// Per-source queue depth: 4 x 10 ms bounds latency when a monitor clock drifts
+/// ahead of the mixing loop. The oldest block is dropped on overflow.
+const SOURCE_QUEUE_BLOCKS: usize = 4;
+
 #[derive(Debug)]
 pub struct Capture {
     stop: Arc<AtomicBool>,
     error: Arc<Mutex<Option<String>>>,
     muted_owned: Arc<AtomicBool>,
-    child: Arc<Mutex<Option<Child>>>,
+    children: Arc<Mutex<Vec<Child>>>,
     worker: Option<JoinHandle<()>>,
     info: CaptureInfo,
     journal: Option<PathBuf>,
     cleanup: Option<String>,
-    /// Sink the monitor was opened on; a different default means restart.
-    started_sink: Option<String>,
+    /// Sinks captured by this session. A different default output (or, in
+    /// global scope, a different sink set) means restart.
+    started_sinks: Vec<String>,
+    started_default: Option<String>,
+    global: bool,
     last_sink_check: Mutex<Instant>,
 }
 
 impl Capture {
-    pub fn start_encoded(mut encoder: Encoder, mute: bool, dir: PathBuf) -> Result<Self, String> {
-        // A previous run may have died with the sink muted.
+    pub fn start_encoded(mut encoder: Encoder, mute: bool, dir: PathBuf, scope: CaptureScope) -> Result<Self, String> {
+        // A previous run may have died with a sink muted.
         restore_journal(&dir);
-        let sink = default_sink();
-        let Spawned {
-            mut child,
-            stdout,
-            program,
-            fallback,
-        } = spawn_capture(sink.as_deref())?;
-        let mut journal = None;
-        let muted_owned = if mute && let Some(sink) = sink.as_deref() {
-            match mute_sink(sink, &dir) {
-                Ok(path) => {
-                    journal = Some(path);
-                    true
-                }
+        let default = default_sink();
+        let all = if scope == CaptureScope::Global {
+            all_sinks()
+        } else {
+            None
+        };
+        let (sinks, global, scope_note) = choose_sinks(scope, default.clone(), all);
+
+        let mut spawned = Vec::new();
+        let mut failures = Vec::new();
+        for sink in &sinks {
+            match spawn_capture(Some(sink)) {
+                Ok(source) => spawned.push((sink.clone(), source)),
+                Err(error) => failures.push(format!("{sink}: {error}")),
+            }
+        }
+        if spawned.is_empty() {
+            // Keep the historical single-sink error when there is nothing to
+            // open at all; otherwise report every sink that failed.
+            if sinks.is_empty() {
+                return Err(spawn_capture(None)
+                    .err()
+                    .unwrap_or_else(|| "no PipeWire capture backend".into()));
+            }
+            return Err(failures.join("; "));
+        }
+
+        let captured: Vec<String> = spawned.iter().map(|(name, _)| name.clone()).collect();
+        // PulseAudio monitor sources follow the sink's mute; muting a sink
+        // would then silence the forwarded capture. PipeWire hardware sinks
+        // expose the raw monitor instead, but virtual sinks created through
+        // the pulse layer can opt into following the sink volume. Only mute
+        // when every captured sink is known to keep its monitor alive.
+        let plan = if mute {
+            mute_plan(&captured)
+        } else {
+            MutePlan::default()
+        };
+        let journal = if plan.targets.is_empty() {
+            None
+        } else {
+            match mute_sinks(&plan.targets, &dir) {
+                Ok(path) => path,
                 Err(error) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    kill_spawned(&mut spawned);
                     return Err(error);
                 }
             }
-        } else {
-            false
         };
+        let muted_owned = journal.is_some();
+
+        let mut program_names = BTreeSet::new();
+        let mut fallback_notes = Vec::new();
+        for (name, source) in &spawned {
+            program_names.insert(source.program);
+            if let Some(fallback) = &source.fallback {
+                fallback_notes.push(format!("{name}: {fallback}"));
+            }
+        }
+        fallback_notes.extend(failures);
+        if let Some(note) = scope_note {
+            fallback_notes.push(note);
+        }
+        if let Some(note) = plan.note {
+            fallback_notes.push(note);
+        }
+
         let stop = Arc::new(AtomicBool::new(false));
         let error = Arc::new(Mutex::new(None));
-        let child_slot = Arc::new(Mutex::new(Some(child)));
-        let worker_stop = stop.clone();
-        let worker_error = error.clone();
-        let worker_child = child_slot.clone();
-        let worker = match thread::Builder::new().name("oink-linux-capture".into()).spawn(move || {
-            let mut stdout = stdout;
-            let mut raw = vec![0u8; BLOCK_BYTES];
-            let mut samples = Vec::with_capacity(BLOCK_SAMPLES);
-            let mut frame = 0u64;
-            loop {
-                match stdout.read_exact(&mut raw) {
-                    Ok(()) => {
-                        samples.clear();
-                        samples.extend(raw.as_chunks::<4>().0.iter().map(|bytes| f32::from_le_bytes(*bytes)));
-                        let now = Instant::now();
-                        encoder.supply(
-                            &samples,
-                            Stamp {
-                                first_sample_at: None,
-                                callback_at: None,
-                                delivered_at: now,
-                                source_frame_position: Some(frame),
-                                discontinuity: false,
-                            },
-                        );
-                        frame += BLOCK_FRAMES as u64;
-                        encoder.tick(now);
-                        if !encoder.active() {
-                            break;
-                        }
+        let children = Arc::new(Mutex::new(Vec::new()));
+        let mut sources = Vec::new();
+        for (name, source) in spawned {
+            let Spawned { child, stdout, .. } = source;
+            children.lock().unwrap_or_else(|error| error.into_inner()).push(child);
+            let queue = Arc::new((Mutex::new(VecDeque::with_capacity(SOURCE_QUEUE_BLOCKS)), Condvar::new()));
+            let ended = Arc::new(AtomicBool::new(false));
+            match start_reader(stdout, queue.clone(), ended.clone(), stop.clone()) {
+                Ok(reader) => sources.push(Source { queue, ended, reader }),
+                Err(error) => {
+                    stop.store(true, Ordering::Release);
+                    kill_children(&children);
+                    for source in sources {
+                        let _ = source.reader.join();
                     }
-                    Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                    Err(error) => {
-                        if !worker_stop.load(Ordering::Acquire) {
-                            let mut slot = worker_error.lock().unwrap_or_else(|e| e.into_inner());
-                            *slot = Some(format!("capture stream ended: {error}"));
-                        }
-                        break;
+                    if muted_owned && let Some(path) = journal.as_deref() {
+                        let _ = restore_file(path);
                     }
+                    return Err(format!("start capture reader for {name}: {error}"));
                 }
             }
-            if let Some(mut child) = worker_child.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                let _ = child.kill();
-                let _ = child.wait();
+        }
+
+        let worker_stop = stop.clone();
+        let worker_error = error.clone();
+        let worker_children = children.clone();
+        let worker = match thread::Builder::new().name("oink-linux-capture".into()).spawn(move || {
+            let outcome = mix_loop(&sources, &worker_stop, &mut encoder);
+            kill_children(&worker_children);
+            for source in sources {
+                let _ = source.reader.join();
+            }
+            if let Some(error) = outcome
+                && !worker_stop.load(Ordering::Acquire)
+            {
+                let mut slot = worker_error.lock().unwrap_or_else(|error| error.into_inner());
+                *slot = Some(error);
             }
         }) {
             Ok(worker) => worker,
             Err(error) => {
-                // The capture process is already running and the sink may be
+                // Capture processes are already running and the sinks may be
                 // muted: undo both instead of leaking them with the error.
-                if let Some(mut child) = child_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                }
+                stop.store(true, Ordering::Release);
+                kill_children(&children);
                 if muted_owned && let Some(path) = journal.as_deref() {
                     let _ = restore_file(path);
                 }
                 return Err(format!("start capture worker: {error}"));
             }
         };
+        let program = program_names.into_iter().collect::<Vec<_>>().join("+");
         let info = CaptureInfo {
             diagnostics: serde_json::json!({
                 "program": program,
-                "sink": sink.as_deref().unwrap_or("@DEFAULT_SINK@"),
+                "scope": if global { "global" } else { "default_output" },
+                "sink": default.as_deref().unwrap_or("@DEFAULT_SINK@"),
+                "sinks": captured,
             }),
             backend: "pipewire_pulse".into(),
             sample_rate: SAMPLE_RATE,
@@ -155,19 +203,21 @@ impl Capture {
             actual_buffer_frames: BLOCK_FRAMES as u32,
             engine_period_frames: Some(BLOCK_FRAMES as u32),
             timestamp_source: "pipewire_read".into(),
-            fallback_reason: fallback,
+            fallback_reason: (!fallback_notes.is_empty()).then(|| fallback_notes.join("; ")),
             ..Default::default()
         };
         Ok(Self {
             stop,
             error,
             muted_owned: Arc::new(AtomicBool::new(muted_owned)),
-            child: child_slot,
+            children,
             worker: Some(worker),
             info,
             journal,
             cleanup: None,
-            started_sink: sink,
+            started_sinks: captured,
+            started_default: default,
+            global,
             last_sink_check: Mutex::new(Instant::now()),
         })
     }
@@ -185,7 +235,12 @@ impl Capture {
     }
 
     pub fn default_output_changed(&self) -> bool {
-        let Some(started) = self.started_sink.as_deref() else {
+        // Global scope follows every sink, so a changed default alone needs no
+        // restart; a changed sink set is reported by restart_reason instead.
+        if self.global {
+            return false;
+        }
+        let Some(started) = self.started_default.as_deref() else {
             return false;
         };
         let mut last = self.last_sink_check.lock().unwrap_or_else(|e| e.into_inner());
@@ -201,8 +256,24 @@ impl Capture {
     }
 
     pub fn restart_reason(&self) -> Option<String> {
-        self.default_output_changed()
-            .then(|| "default audio output changed".to_string())
+        if self.global {
+            self.sink_set_changed().then(|| "audio outputs changed".to_string())
+        } else {
+            self.default_output_changed()
+                .then(|| "default audio output changed".to_string())
+        }
+    }
+
+    fn sink_set_changed(&self) -> bool {
+        let mut last = self.last_sink_check.lock().unwrap_or_else(|e| e.into_inner());
+        if last.elapsed() < Duration::from_secs(2) {
+            return false;
+        }
+        *last = Instant::now();
+        let Some(current) = all_sinks() else {
+            return false;
+        };
+        !same_sink_set(&current, &self.started_sinks)
     }
 
     pub fn finish(&mut self) -> Option<String> {
@@ -216,10 +287,7 @@ impl Capture {
 
     fn shutdown(&mut self) {
         self.stop.store(true, Ordering::Release);
-        if let Some(mut child) = self.child.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
+        kill_children(&self.children);
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
@@ -237,6 +305,157 @@ impl Drop for Capture {
         self.shutdown();
     }
 }
+
+/// Blocks the mixing loop until one 10 ms block (or shutdown) is available.
+fn wait_block(source: &Source, stop: &AtomicBool) -> Option<[f32; BLOCK_SAMPLES]> {
+    let (lock, ready) = &*source.queue;
+    let mut pending = lock.lock().unwrap_or_else(|error| error.into_inner());
+    loop {
+        if let Some(block) = pending.pop_front() {
+            return Some(block);
+        }
+        if source.ended.load(Ordering::Acquire) || stop.load(Ordering::Acquire) {
+            return None;
+        }
+        let (guard, _) = ready
+            .wait_timeout(pending, Duration::from_millis(100))
+            .unwrap_or_else(|error| error.into_inner());
+        pending = guard;
+    }
+}
+
+fn take_now(source: &Source) -> Option<[f32; BLOCK_SAMPLES]> {
+    source
+        .queue
+        .0
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .pop_front()
+}
+
+/// One mixer tick per primary-source block. Secondary monitors are summed when
+/// a block is ready and treated as digital silence otherwise, so a sink that
+/// stops delivering never stalls the stream. The primary is swapped when its
+/// capture process ends, keeping the other sinks alive.
+fn mix_loop(sources: &[Source], stop: &AtomicBool, encoder: &mut Encoder) -> Option<String> {
+    let mut primary = 0usize;
+    let mut frame = 0u64;
+    loop {
+        if stop.load(Ordering::Acquire) {
+            return None;
+        }
+        let Some(mut mixed) = wait_block(&sources[primary], stop) else {
+            if stop.load(Ordering::Acquire) {
+                return None;
+            }
+            if let Some(next) =
+                (0..sources.len()).find(|&index| index != primary && !sources[index].ended.load(Ordering::Acquire))
+            {
+                primary = next;
+                continue;
+            }
+            return Some("capture stream ended".into());
+        };
+        for (index, source) in sources.iter().enumerate() {
+            if index == primary {
+                continue;
+            }
+            if let Some(block) = take_now(source) {
+                mix_into(&mut mixed, &block);
+            }
+        }
+        clip(&mut mixed);
+        let now = Instant::now();
+        encoder.supply(
+            &mixed,
+            Stamp {
+                first_sample_at: None,
+                callback_at: None,
+                delivered_at: now,
+                source_frame_position: Some(frame),
+                discontinuity: false,
+            },
+        );
+        frame += BLOCK_FRAMES as u64;
+        encoder.tick(now);
+        if !encoder.active() {
+            return None;
+        }
+    }
+}
+
+fn mix_into(primary: &mut [f32; BLOCK_SAMPLES], other: &[f32; BLOCK_SAMPLES]) {
+    for (slot, value) in primary.iter_mut().zip(other.iter()) {
+        *slot += *value;
+    }
+}
+
+/// Summed full-scale sinks can exceed unity; clip instead of letting a
+/// downstream converter wrap.
+fn clip(mixed: &mut [f32; BLOCK_SAMPLES]) {
+    for sample in mixed {
+        *sample = sample.clamp(-1.0, 1.0);
+    }
+}
+
+fn start_reader(
+    mut stdout: std::process::ChildStdout,
+    queue: SourceQueue,
+    ended: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
+) -> io::Result<JoinHandle<()>> {
+    thread::Builder::new()
+        .name("oink-linux-capture-src".into())
+        .spawn(move || {
+            let mut raw = [0u8; BLOCK_BYTES];
+            let mut samples = [0f32; BLOCK_SAMPLES];
+            loop {
+                if stop.load(Ordering::Acquire) {
+                    break;
+                }
+                match stdout.read_exact(&mut raw) {
+                    Ok(()) => {
+                        for (sample, bytes) in samples.iter_mut().zip(raw.as_chunks::<4>().0) {
+                            *sample = f32::from_le_bytes(*bytes);
+                        }
+                        let (lock, ready) = &*queue;
+                        let mut pending = lock.lock().unwrap_or_else(|error| error.into_inner());
+                        while pending.len() >= SOURCE_QUEUE_BLOCKS {
+                            pending.pop_front();
+                        }
+                        pending.push_back(samples);
+                        ready.notify_all();
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                }
+            }
+            ended.store(true, Ordering::Release);
+            queue.1.notify_all();
+        })
+}
+
+fn kill_children(children: &Mutex<Vec<Child>>) {
+    for mut child in children.lock().unwrap_or_else(|error| error.into_inner()).drain(..) {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+fn kill_spawned(spawned: &mut [(String, Spawned)]) {
+    for (_, source) in spawned.iter_mut() {
+        let _ = source.child.kill();
+        let _ = source.child.wait();
+    }
+}
+
+struct Source {
+    queue: SourceQueue,
+    ended: Arc<AtomicBool>,
+    reader: JoinHandle<()>,
+}
+
+type SourceQueue = Arc<(Mutex<VecDeque<[f32; BLOCK_SAMPLES]>>, Condvar)>;
 
 struct Spawned {
     child: Child,
@@ -305,10 +524,32 @@ fn parec_arguments(sink: &str) -> Vec<String> {
 // Sink mute with a crash-recovery journal
 // ---------------------------------------------------------------------------
 
-#[derive(Serialize, Deserialize)]
-struct MuteJournal {
+#[derive(Clone, Deserialize, Serialize)]
+struct MuteEntry {
     sink: String,
     muted: bool,
+}
+
+/// The journal is written in the multi-sink form. The single-sink object is
+/// still accepted so a crash from an older build can be repaired after an
+/// upgrade.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum MuteJournal {
+    Sinks { sinks: Vec<MuteEntry> },
+    Single { sink: String, muted: bool },
+}
+
+impl MuteJournal {
+    fn entries(&self) -> Vec<MuteEntry> {
+        match self {
+            Self::Sinks { sinks } => sinks.clone(),
+            Self::Single { sink, muted } => vec![MuteEntry {
+                sink: sink.clone(),
+                muted: *muted,
+            }],
+        }
+    }
 }
 
 fn journal_path(dir: &std::path::Path) -> PathBuf {
@@ -344,6 +585,116 @@ fn default_sink() -> Option<String> {
         })
 }
 
+/// Every output sink visible to the PulseAudio compatibility layer. `None`
+/// means the list could not be read (no pactl or no server), which makes the
+/// global scope fall back to the default output instead of failing capture.
+fn all_sinks() -> Option<Vec<String>> {
+    let text = muted_command_output("pactl", &["list", "short", "sinks"])?;
+    let sinks = parse_sink_list(&text);
+    (!sinks.is_empty()).then_some(sinks)
+}
+
+/// `pactl list short sinks` prints index, name, driver, sample spec, state.
+fn parse_sink_list(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| line.split_whitespace().nth(1).map(str::to_string))
+        .collect()
+}
+
+/// Resolve the capture scope against the live sink list. A global request
+/// falls back to the default sink when outputs cannot be enumerated; the
+/// returned note records why.
+fn choose_sinks(
+    scope: CaptureScope,
+    default: Option<String>,
+    all: Option<Vec<String>>,
+) -> (Vec<String>, bool, Option<String>) {
+    match scope {
+        CaptureScope::Global => match all.filter(|sinks| !sinks.is_empty()) {
+            Some(sinks) => (sinks, true, None),
+            None => (
+                default.into_iter().collect(),
+                false,
+                Some("audio outputs could not be listed; capturing the default output".into()),
+            ),
+        },
+        CaptureScope::DefaultOutput => (default.into_iter().collect(), false, None),
+    }
+}
+
+/// Whether PipeWire reports that a sink's monitor follows the sink volume.
+/// `None` means the sink is absent from the dump, so its behavior is unknown.
+fn monitor_follows_sink(dump: &serde_json::Value, sink: &str) -> Option<bool> {
+    dump.as_array()?.iter().find_map(|node| {
+        let props = node.get("info")?.get("props")?;
+        (props.get("node.name")?.as_str()? == sink).then(|| {
+            props
+                .get("monitor.channel-volumes")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+        })
+    })
+}
+
+/// Which captured sinks can be muted without silencing their monitor.
+/// PulseAudio monitors follow the sink, and PipeWire virtual sinks created by
+/// the pulse layer can opt into the same behavior; those sinks stay audible
+/// locally so their monitor keeps feeding the forwarded mix. Sinks whose
+/// relationship cannot be verified are treated the same way.
+#[derive(Default)]
+struct MutePlan {
+    targets: Vec<String>,
+    note: Option<String>,
+}
+
+fn mute_plan(sinks: &[String]) -> MutePlan {
+    let Some(dump) = muted_command_output("pw-dump", &[]) else {
+        return MutePlan {
+            targets: Vec::new(),
+            note: Some("local playback stays audible: the monitor/mute relationship could not be verified".into()),
+        };
+    };
+    let Ok(dump) = serde_json::from_str::<serde_json::Value>(&dump) else {
+        return MutePlan {
+            targets: Vec::new(),
+            note: Some("local playback stays audible: the PipeWire node dump could not be parsed".into()),
+        };
+    };
+    mute_plan_from(&dump, sinks)
+}
+
+fn mute_plan_from(dump: &serde_json::Value, sinks: &[String]) -> MutePlan {
+    let mut targets = Vec::new();
+    let mut kept = Vec::new();
+    for sink in sinks {
+        match monitor_follows_sink(dump, sink) {
+            Some(false) => targets.push(sink.clone()),
+            Some(true) | None => kept.push(sink.clone()),
+        }
+    }
+    MutePlan {
+        note: (!kept.is_empty()).then(|| {
+            format!(
+                "local playback stays audible for {}: muting may also silence the monitor",
+                kept.join(", ")
+            )
+        }),
+        targets,
+    }
+}
+
+/// Sink order and duplicates are not meaningful: only membership changes
+/// require reopening a global capture.
+fn same_sink_set(left: &[String], right: &[String]) -> bool {
+    let mut left: Vec<&str> = left.iter().map(String::as_str).collect();
+    left.sort_unstable();
+    left.dedup();
+    let mut right: Vec<&str> = right.iter().map(String::as_str).collect();
+    right.sort_unstable();
+    right.dedup();
+    left == right
+}
+
 fn sink_mute(sink: &str) -> Option<bool> {
     let text = muted_command_output("pactl", &["get-sink-mute", sink])?;
     text.lines()
@@ -367,33 +718,64 @@ fn set_sink_mute(sink: &str, muted: bool) -> Result<(), String> {
     }
 }
 
-fn mute_sink(sink: &str, dir: &std::path::Path) -> Result<PathBuf, String> {
-    let previous = sink_mute(sink).ok_or_else(|| format!("cannot read mute state of {sink}"))?;
+/// Mute every captured sink and journal the previous state. A failure while
+/// muting restores the sinks already changed; if even that restore fails the
+/// journal is kept for the next start.
+fn mute_sinks(sinks: &[String], dir: &Path) -> Result<Option<PathBuf>, String> {
+    if sinks.is_empty() {
+        return Ok(None);
+    }
+    let mut entries = Vec::with_capacity(sinks.len());
+    for sink in sinks {
+        let muted = sink_mute(sink).ok_or_else(|| format!("cannot read mute state of {sink}"))?;
+        entries.push(MuteEntry {
+            sink: sink.clone(),
+            muted,
+        });
+    }
     fs::create_dir_all(dir).map_err(|error| format!("create recovery directory: {error}"))?;
     let path = journal_path(dir);
-    let journal = serde_json::to_vec(&MuteJournal {
-        sink: sink.to_string(),
-        muted: previous,
-    })
-    .map_err(|error| error.to_string())?;
+    let journal =
+        serde_json::to_vec(&MuteJournal::Sinks { sinks: entries.clone() }).map_err(|error| error.to_string())?;
     fs::write(&path, journal).map_err(|error| format!("write mute journal: {error}"))?;
-    if previous {
-        return Ok(path);
+
+    let mut changed: Vec<String> = Vec::new();
+    for entry in &entries {
+        if entry.muted {
+            continue;
+        }
+        if let Err(error) = set_sink_mute(&entry.sink, true) {
+            let mut restored = true;
+            for sink in &changed {
+                restored &= set_sink_mute(sink, false).is_ok();
+            }
+            if restored {
+                let _ = fs::remove_file(&path);
+            }
+            return Err(error);
+        }
+        changed.push(entry.sink.clone());
     }
-    if let Err(error) = set_sink_mute(sink, true) {
-        let _ = fs::remove_file(&path);
-        return Err(error);
-    }
-    Ok(path)
+    Ok(Some(path))
 }
 
-fn restore_file(path: &std::path::Path) -> Result<(), String> {
+fn restore_file(path: &Path) -> Result<(), String> {
     let bytes = fs::read(path).map_err(|error| format!("read mute journal: {error}"))?;
     let Ok(journal) = serde_json::from_slice::<MuteJournal>(&bytes) else {
         let _ = fs::remove_file(path);
         return Err("mute journal was corrupt; the sink state could not be restored".into());
     };
-    set_sink_mute(&journal.sink, journal.muted)?;
+    let mut first_error = None;
+    for entry in journal.entries() {
+        if let Err(error) = set_sink_mute(&entry.sink, entry.muted)
+            && first_error.is_none()
+        {
+            first_error = Some(error);
+        }
+    }
+    if let Some(error) = first_error {
+        return Err(error);
+    }
     let _ = fs::remove_file(path);
     Ok(())
 }
@@ -682,26 +1064,134 @@ mod tests {
     }
 
     #[test]
-    fn the_mute_journal_round_trips_and_rejects_garbage() {
+    fn pactl_sink_lists_are_parsed() {
+        let text = "\
+51\talsa_output.pci-0000_00_1f.3.hdmi-stereo\tPipeWire\ts32le 2ch 48000Hz\tSUSPENDED
+52\talsa_output.usb-headset\tPipeWire\ts32le 2ch 48000Hz\tIDLE
+";
+        assert_eq!(
+            parse_sink_list(text),
+            vec![
+                "alsa_output.pci-0000_00_1f.3.hdmi-stereo".to_string(),
+                "alsa_output.usb-headset".to_string(),
+            ]
+        );
+        assert!(parse_sink_list("").is_empty());
+    }
+
+    #[test]
+    fn global_scope_uses_every_sink_and_falls_back_to_the_default() {
+        let (sinks, global, note) = choose_sinks(
+            CaptureScope::Global,
+            Some("default".into()),
+            Some(vec!["a".into(), "b".into()]),
+        );
+        assert_eq!(sinks, vec!["a".to_string(), "b".to_string()]);
+        assert!(global);
+        assert!(note.is_none());
+
+        let (sinks, global, note) = choose_sinks(CaptureScope::Global, Some("default".into()), None);
+        assert_eq!(sinks, vec!["default".to_string()]);
+        assert!(!global);
+        assert!(note.is_some());
+
+        let (sinks, global, _) = choose_sinks(
+            CaptureScope::DefaultOutput,
+            Some("default".into()),
+            Some(vec!["a".into()]),
+        );
+        assert_eq!(sinks, vec!["default".to_string()]);
+        assert!(!global);
+    }
+
+    #[test]
+    fn monitor_volume_following_is_read_from_the_dump() {
+        let dump = serde_json::json!([
+            {"info": {"props": {"node.name": "hw", "media.class": "Audio/Sink"}}},
+            {"info": {"props": {"node.name": "null", "monitor.channel-volumes": true}}},
+            {"info": {"props": {"node.name": "raw", "monitor.channel-volumes": false}}}
+        ]);
+        assert_eq!(monitor_follows_sink(&dump, "hw"), Some(false));
+        assert_eq!(monitor_follows_sink(&dump, "null"), Some(true));
+        assert_eq!(monitor_follows_sink(&dump, "raw"), Some(false));
+        assert_eq!(monitor_follows_sink(&dump, "missing"), None);
+        assert_eq!(monitor_follows_sink(&serde_json::json!({}), "hw"), None);
+    }
+
+    #[test]
+    fn mute_plan_only_targets_sinks_with_a_raw_monitor() {
+        let dump = serde_json::json!([
+            {"info": {"props": {"node.name": "hw"}}},
+            {"info": {"props": {"node.name": "null", "monitor.channel-volumes": true}}}
+        ]);
+        let plan = mute_plan_from(&dump, &["hw".into(), "null".into(), "missing".into()]);
+        assert_eq!(plan.targets, vec!["hw".to_string()]);
+        let note = plan.note.expect("kept sinks note");
+        assert!(note.contains("null"));
+        assert!(note.contains("missing"));
+    }
+
+    #[test]
+    fn sink_sets_ignore_order_and_duplicates() {
+        assert!(same_sink_set(
+            &["a".to_string(), "b".to_string()],
+            &["b".to_string(), "a".to_string(), "a".to_string()]
+        ));
+        assert!(!same_sink_set(&["a".to_string(), "b".to_string()], &["a".to_string()]));
+        assert!(same_sink_set(&[], &[]));
+    }
+
+    #[test]
+    fn summed_sinks_are_clipped() {
+        let mut primary = [0.6f32; BLOCK_SAMPLES];
+        let second = [0.6f32; BLOCK_SAMPLES];
+        mix_into(&mut primary, &second);
+        clip(&mut primary);
+        assert!(primary.iter().all(|sample| (*sample - 1.0).abs() < 1e-6));
+
+        let mut primary = [-0.25f32; BLOCK_SAMPLES];
+        let second = [0.5f32; BLOCK_SAMPLES];
+        mix_into(&mut primary, &second);
+        clip(&mut primary);
+        assert!(primary.iter().all(|sample| (*sample - 0.25).abs() < 1e-6));
+    }
+
+    #[test]
+    fn the_mute_journal_round_trips_and_accepts_the_legacy_shape() {
+        let journal = MuteJournal::Sinks {
+            sinks: vec![
+                MuteEntry {
+                    sink: "a".into(),
+                    muted: true,
+                },
+                MuteEntry {
+                    sink: "b".into(),
+                    muted: false,
+                },
+            ],
+        };
+        let bytes = serde_json::to_vec(&journal).unwrap();
+        let decoded: MuteJournal = serde_json::from_slice(&bytes).unwrap();
+        let entries = decoded.entries();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].sink, "a");
+        assert!(entries[0].muted);
+        assert!(!entries[1].muted);
+
+        let legacy: MuteJournal = serde_json::from_str(r#"{"sink":"old","muted":true}"#).unwrap();
+        let entries = legacy.entries();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].sink, "old");
+        assert!(entries[0].muted);
+    }
+
+    #[test]
+    fn a_corrupt_journal_is_discarded() {
         let root = tempfile::tempdir().unwrap();
         let path = journal_path(root.path());
-        fs::write(
-            &path,
-            serde_json::to_vec(&MuteJournal {
-                sink: "sink".into(),
-                muted: true,
-            })
-            .unwrap(),
-        )
-        .unwrap();
-        let bytes = fs::read(&path).unwrap();
-        let journal: MuteJournal = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(journal.sink, "sink");
-        assert!(journal.muted);
-        // A corrupt journal is discarded instead of blocking capture.
         fs::write(&path, b"not json").unwrap();
-        fs::remove_file(&path).unwrap();
         restore_journal(root.path());
+        assert!(!path.exists());
     }
 
     #[test]
@@ -709,5 +1199,136 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         restore_journal(root.path());
         assert!(!journal_path(root.path()).exists());
+    }
+
+    /// Live probe; run against a PipeWire/PulseAudio session while a tone plays
+    /// on a sink other than the default:
+    ///   OINK_EXPECT_AUDIO=1 cargo test -p oink-audio --lib live_global_capture -- --ignored --nocapture
+    #[test]
+    #[ignore = "requires a live PipeWire/PulseAudio session"]
+    fn live_global_capture_hears_every_sink() {
+        let (encoder, mut output) = crate::source::channel(crate::dsp::Config::low_latency_pcm(), 100, false).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let capture = Capture::start_encoded(encoder, false, root.path().to_path_buf(), CaptureScope::Global)
+            .expect("start global capture");
+        std::thread::sleep(Duration::from_millis(1500));
+        let info = capture.info();
+        println!("capture diagnostics: {}", info.diagnostics);
+        assert!(output.frames() > 0, "capture produced no frames");
+        if std::env::var_os("OINK_EXPECT_AUDIO").is_some() {
+            let levels = output.levels().expect("capture levels");
+            let after = levels.after_gain.expect("measured levels");
+            println!("captured peak: {} dBFS", after.peak_dbfs.unwrap_or(f64::NEG_INFINITY));
+            assert!(
+                after.peak_dbfs.is_some_and(|db| db > -60.0),
+                "expected audible capture, got {after:?}"
+            );
+        }
+    }
+
+    /// Counterpart of the global probe: with a tone playing on a non-default
+    /// sink, the default scope must hear only the default sink (silence).
+    ///   OINK_EXPECT_SILENCE=1 cargo test -p oink-audio --lib live_default_scope -- --ignored --nocapture
+    #[test]
+    #[ignore = "requires a live PipeWire/PulseAudio session"]
+    fn live_default_scope_stays_on_the_default_sink() {
+        if std::env::var_os("OINK_EXPECT_SILENCE").is_none() {
+            return;
+        }
+        let (encoder, mut output) = crate::source::channel(crate::dsp::Config::low_latency_pcm(), 100, false).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let capture = Capture::start_encoded(encoder, false, root.path().to_path_buf(), CaptureScope::DefaultOutput)
+            .expect("start default capture");
+        std::thread::sleep(Duration::from_millis(1500));
+        println!("capture diagnostics: {}", capture.info().diagnostics);
+        assert!(output.frames() > 0, "capture produced no frames");
+        let levels = output.levels().expect("capture levels");
+        let after = levels.after_gain.expect("measured levels");
+        println!(
+            "default-scope peak: {} dBFS",
+            after.peak_dbfs.unwrap_or(f64::NEG_INFINITY)
+        );
+        assert!(
+            after.peak_dbfs.is_none_or(|db| db <= -90.0),
+            "default scope must not hear other sinks, got {after:?}"
+        );
+    }
+
+    /// Live end-to-end mute probe: while a tone plays on the default sink, start
+    /// a muted default-scope capture and prove the forwarded signal stays audible.
+    /// The test restores the sink even if an assertion fails.
+    ///   OINK_EXPECT_MUTE_AUDIO=1 cargo test -p oink-audio --lib live_mute_keeps -- --ignored --nocapture
+    #[test]
+    #[ignore = "requires a live PipeWire/PulseAudio session and a tone on the default sink"]
+    fn live_mute_keeps_the_monitor_audible() {
+        if std::env::var_os("OINK_EXPECT_MUTE_AUDIO").is_none() {
+            return;
+        }
+        let sink = default_sink().expect("default sink");
+        let before = sink_mute(&sink);
+        if before != Some(false) {
+            println!("default sink is already muted; skipping the live mute probe");
+            return;
+        }
+        let (encoder, mut output) = crate::source::channel(crate::dsp::Config::low_latency_pcm(), 100, false).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let mut capture = Capture::start_encoded(encoder, true, root.path().to_path_buf(), CaptureScope::DefaultOutput)
+            .expect("start muted capture");
+        std::thread::sleep(Duration::from_millis(1200));
+        println!("capture diagnostics: {}", capture.info().diagnostics);
+        println!("fallback: {:?}", capture.info().fallback_reason);
+        assert!(output.frames() > 0, "capture produced no frames");
+        let levels = output.levels().expect("capture levels");
+        let after = levels.after_gain.expect("measured levels");
+        println!(
+            "muted capture peak: {} dBFS",
+            after.peak_dbfs.unwrap_or(f64::NEG_INFINITY)
+        );
+        assert!(
+            after.peak_dbfs.is_some_and(|db| db > -60.0),
+            "muting the sink silenced the capture: {after:?}"
+        );
+        if capture.source_muted() {
+            assert_eq!(sink_mute(&sink), Some(true), "source_muted without a muted sink");
+        }
+        assert_eq!(capture.finish(), None);
+        assert_eq!(sink_mute(&sink), before, "mute state was not restored");
+    }
+
+    /// Live guard probe: a pulse null sink follows the sink volume, so muting it
+    /// must be refused. Point OINK_MUTE_SINK at a `module-null-sink`:
+    ///   OINK_EXPECT_REFUSE_MUTE=1 OINK_MUTE_SINK=oink_test_sink cargo test -p oink-audio --lib live_null_sink -- --ignored --nocapture
+    #[test]
+    #[ignore = "requires a live PipeWire session, OINK_MUTE_SINK and OINK_EXPECT_REFUSE_MUTE"]
+    fn live_null_sink_refuses_mute() {
+        if std::env::var_os("OINK_EXPECT_REFUSE_MUTE").is_none() {
+            return;
+        }
+        let Some(sink) = std::env::var("OINK_MUTE_SINK").ok().filter(|sink| !sink.is_empty()) else {
+            return;
+        };
+        let plan = mute_plan(std::slice::from_ref(&sink));
+        println!("mute targets: {:?} note: {:?}", plan.targets, plan.note);
+        assert!(plan.targets.is_empty(), "expected {sink} not to be muted");
+        assert!(plan.note.is_some(), "expected a fallback note for {sink}");
+    }
+
+    /// Live journal probe; only touches the sink named by OINK_MUTE_SINK:
+    ///   OINK_MUTE_SINK=oink_test_sink cargo test -p oink-audio --lib live_mute_journal -- --ignored --nocapture
+    #[test]
+    #[ignore = "requires a live PipeWire/PulseAudio session and OINK_MUTE_SINK"]
+    fn live_mute_journal_mutes_and_restores_a_sink() {
+        let Some(sink) = std::env::var("OINK_MUTE_SINK").ok().filter(|sink| !sink.is_empty()) else {
+            return;
+        };
+        let before = sink_mute(&sink).expect("read mute state");
+        let root = tempfile::tempdir().unwrap();
+        let path = mute_sinks(std::slice::from_ref(&sink), root.path())
+            .expect("mute sink")
+            .expect("journal path");
+        assert_eq!(sink_mute(&sink), Some(true));
+        restore_file(&path).expect("restore sink");
+        assert_eq!(sink_mute(&sink), Some(before));
+        assert!(!path.exists());
     }
 }

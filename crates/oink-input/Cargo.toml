@@ -20,6 +20,8 @@ crossbeam-queue = "0.3"
 oink-display.workspace = true
 evdev = "0.13"
 libc = "0.2"
+# X11 sessions hide and restore the pointer globally through XFixes.
+x11rb = { version = "0.14", default-features = false, features = ["xfixes"] }
 # Wayland pointer injection through the RemoteDesktop portal + libei/EIS.
 ashpd = { version = "0.14", default-features = false, features = ["tokio", "remote_desktop", "screencast"] }
 reis = { version = "0.7.1", features = ["tokio"] }

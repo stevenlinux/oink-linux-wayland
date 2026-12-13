@@ -13,9 +13,9 @@ CI 同时产出 x86_64 与 arm64 构建。
 | 显示器 | KDE：`kscreen-doctor -j`；COSMIC：`cosmic-randr list --kdl`；wlroots：`wlr-randr --json`；X11：`xrandr --query`；2 秒轮询变化 |
 | 布局写入 | KDE：`kscreen-doctor output.<name>.position.<x>,<y>`；X11：`xrandr --output … --pos`；wlroots：`wlr-randr --output … --pos`；COSMIC：`cosmic-randr position <name> <x> <y>`。仅改位置；镜像组拒绝写入，写后以工具实际报告为准 |
 | 剪贴板 | Wayland：`wlr-data-control`（KWin/COSMIC 均提供）；X11：`CLIPBOARD` selection 所有者 + XFixes 所有权事件（无 XFixes 时 200 ms 轮询，另有每秒 TIMESTAMP 探测同所有者再次复制），大负载走 ICCCM INCR；两端都支持文本、HTML、RTF、PNG、`text/uri-list` 文件 |
-| 音频 | 采集：`parec` 读默认输出的 monitor（PipeWire/PulseAudio 兼容层），48 kHz 浮点立体声；回放：cpal 的 ALSA host（PipeWire 的 `default` PCM）。转发时临时静音默认 sink，原状态写入恢复目录，`finish`/崩溃后自动还原 |
+| 音频 | 采集：`parec` 读默认输出的 monitor；设置里选“全局”时给每个 sink 各开一个 monitor，在本进程内按 10 ms 块混音（不创建虚拟 sink、不重路由用户音频），48 kHz 浮点立体声；回放：cpal 的 ALSA host（PipeWire 的 `default` PCM）。转发时临时静音被采集的 sink，原状态写入恢复目录，`finish`/崩溃后自动还原；若某个 sink 的 monitor 跟随 sink 音量（PulseAudio 或 pipewire-pulse 创建的虚拟 sink），该 sink 保持本机可听、不静音，避免把转发流一起静音 |
 | 触摸板手势 | 多指接触点按原始 MT 帧转发（`oink.input.contacts/1`），对端用 uinput 触摸板重放：目标合成器自己识别滚动、捏合、旋转与三/四指滑动；单指移动仍走指针路径。接收端为 Windows 或声明了 contacts 容量的 Linux 时走原生 contacts，macOS 接收端保持映射手势 |
-| 远控光标 | 远控期间切换到全透明 Xcursor 主题（`plasma-apply-cursortheme`），返回本机时恢复；原主题写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 |
+| 远控光标 | X11：在根窗口调用 XFixes 隐藏光标，移交时把指针停到 park（连接关闭即自动恢复）；Wayland：切换到全透明 Xcursor 主题（`plasma-apply-cursortheme`），指针通过 EIS/uinput 注入器停到 park。主题原值写入 `~/.cache/oink/cursor-theme`，崩溃后下次启动还原 |
 | 文件传送（拖拽替代） | 托盘菜单「文件传送区…」或 `--drop` 打开一个置顶小窗口；把文件拖进去后，Oink 像文件管理器复制一样把 `text/uri-list` 放进剪贴板，现有同步管线随即送到对端，在另一台电脑粘贴即可。Wayland 不允许向其它应用注入拖拽，但允许用户把文件拖进我们自己的窗口 |
 | UI | Tauri 2 + WebKitGTK 4.1；单窗口，`api_call` 直接连本地 IPC 后台 |
 | 单二进制 | UI 进程用 `--backend` 重新执行自身作为无界面服务，AppImage 不需要第二个可执行文件 |
@@ -32,7 +32,8 @@ AppImage 依赖系统 WebKitGTK 与托盘库（不随 AppImage 打包）：
 - Fedora：`sudo dnf install webkit2gtk4.1 libayatana-appindicator-gtk3 kscreen`
 - 音频转发额外需要 `parec`/`pactl`（Fedora 的 `pulseaudio-utils`，Debian/Ubuntu 同名包）与
   ALSA 兼容层（PipeWire 用 `pipewire-alsa`；PulseAudio 自带）。缺少时音频按钮会报采集失败，
-  键鼠/剪贴板不受影响。
+  键鼠/剪贴板不受影响。PipeWire 上的源静音还依赖 `pw-dump`（`pipewire-bin`）确认
+  monitor 不跟随 sink 音量；缺少时照常采集，但保留本机播放。
 - KDE 额外需要 `kscreen`（提供 `kscreen-doctor`）；COSMIC 自带 `cosmic-randr`；
   wlroots 合成器（sway/niri 等）需要安装 `wlr-randr`（枚举与布局写入都用它）
 - COSMIC 托盘图标显示在面板的 **Status Area** applet 中；如果面板没有该 applet，
@@ -75,7 +76,8 @@ Oink 按环境自动选择后端：设置了 `WAYLAND_DISPLAY` 或
   桌面没有 XFixes 时退化为 200 ms 轮询。超过 128 KiB 的复制/粘贴使用 INCR 分块传输。
 - 布局写入：Plasma X11 走 `kscreen-doctor`，其它 X11 桌面走 `xrandr --output … --pos`
   （需要 `xrandr`，即 `x11-xserver-utils`）。
-- 光标隐藏仍依赖 `plasma-apply-cursortheme`（KDE）；其它 X11 桌面会保持光标可见。
+- 光标隐藏：X11 使用 XFixes（Xorg/Xvfb 默认提供）；Wayland 只有 KDE 能通过
+  `plasma-apply-cursortheme` 切换全透明主题，其它桌面保持光标可见。
 
 ### 4. 远程控制授权（Wayland 多显示器必需）
 
@@ -141,18 +143,28 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
 
 ## 已知限制（平台决定，非实现遗漏）
 
-- **光标只是不可见，没有被锁定**：远控期间切换到全透明光标主题，本机光标仍然
-  响应注入的移动，只是看不到。Wayland 没有可以冻结光标的客户端 API；KWin 的
-  hidecursor 效果只在空闲后隐藏，注入的移动会把它重新唤出，所以不用它。
-  使用内置光标（未从主题加载）的游戏可能仍显示光标。
+- **光标隐藏后会停到 park，但 Wayland 无法持续冻结**：X11 会话在根窗口上调用
+  XFixes 隐藏光标，覆盖所有窗口（包括没有从主题加载光标的游戏窗口）；Wayland
+  （KDE）切换到全透明光标主题。两种会话都会在移交时用同一个注入器
+  （EIS 或 uinput）把指针停到 park 一次，之后设备被独占，本机指针不再移动。
+  普通 Wayland 客户端没有持续改写合成器指针的 API；如果应用自行移动或绘制
+  光标（尤其是自带光标的游戏），仍可能看到它。X11 的 XFixes 隐藏随连接关闭
+  自动恢复；主题隐藏则有崩溃恢复日志。
+- **源静音只在 monitor 不跟随音量的 sink 上生效**：PulseAudio 的 monitor source
+  跟随 sink 的静音，pipewire-pulse 创建的虚拟 sink 也可以显式跟随
+  （`monitor.channel-volumes=true`）。对这些 sink 静音会把转发流一起变成静音，
+  因此 Oink 只静音已知安全的 sink；其余 sink 保持本机可听，并把原因写进
+  `fallback_reason`。PipeWire 的硬件 sink 默认不跟随，静音后 monitor 仍能采集；
+  本机用 HDMI sink 验证过静音期间采集峰值保持 −6 dBFS，结束后静音状态自动还原。
 - **uinput 回退的覆盖范围取决于合成器**：KWin 把 uinput 绝对指针映射到整个
   workspace 几何（libinput 后端用 `workspace()->geometry()`），因此 KWin 上
   回退路径也能跨全部输出；COSMIC 仍可能把它绑定到单个输出。批准 portal
   对话框即可在所有桌面启用跨屏 EIS 注入。
 - **X11 会话**：不支持 portal/EIS（改用 uinput 绝对指针）；没有 XFixes 的 X 服务器只能
   按 selection 所有者变化检测复制，并每秒向所有者查询 TIMESTAMP，同一所有者窗口再次复制也能发现
-  （应用不响应 TIMESTAMP 时仍可能漏检）；
-  非 KDE 的 X11 桌面没有光标隐藏（布局写入由 xrandr 提供）。
+  （应用不响应 TIMESTAMP 时仍可能漏检）。光标隐藏优先 XFixes（任何 X11 桌面）；
+  XFixes 不可用时回退透明主题，但主题切换工具只有 KDE 的
+  `plasma-apply-cursortheme`。布局写入由 xrandr 提供。
 - **触摸板手势依赖对端注入能力**：多指接触点只有在对端声明
   `oink.input.contacts/1` 且本地开启“转发手势”（默认开启）时才占用触摸板；
   否则触摸板保持单指移动/双指滚动的旧路径。Linux 接收端在 uinput 注入器声明
@@ -218,12 +230,20 @@ docker exec oink-builder bash -c 'cd /src && cargo build -p oink-ui --features c
   双指捏合能得到 `GESTURE_PINCH_BEGIN/UPDATE/END`（自检见
   `OINK_TOUCHPAD_SELFTEST`/`OINK_TOUCHPAD_GESTURE`）。合成器随后按自己的配置
   消费这些手势。
-- Linux 音频在 `crates/oink-audio/src/linux.rs`：采集端 spawn `parec`
-  （回退 `pw-record`）按 10 ms 块读 monitor；回放端用 cpal 的 ALSA 输出，
-  回调时间戳取 `OutputCallbackInfo` 的 playback/callback 差值。源静音通过
-  `pactl set-sink-mute` 实现，原状态与 sink 名写进恢复目录的
-  `linux-source-mute.json`。
-- 远控光标隐藏（KDE；`crates/oink-input/src/linux/cursor_hide.rs`）：读取当前主题
-  的全部光标名，在 `~/.icons/oink-hidden/cursors` 生成同名全透明 Xcursor
-  （24×24，热区 0,0），用 `plasma-apply-cursortheme` 切换。`plasma-apply-cursortheme`
-  只扫描 `~/.icons`（不是 XDG data 目录），所以主题必须装在这里。
+- Linux 音频在 `crates/oink-audio/src/linux.rs`：采集端为每个被采集的 sink
+  spawn 一个 `parec`（回退 `pw-record`），读取线程把 10 ms 块放进有界队列；
+  混音线程按主源节奏取出各路块、求和并限幅，主源结束后自动切换到仍在工作的
+  sink。默认范围只开默认 sink；全局范围枚举全部 sink，在本进程内混音，不创建
+  虚拟 sink、不重路由用户音频。回放端用 cpal 的 ALSA 输出，回调时间戳取
+  `OutputCallbackInfo` 的 playback/callback 差值。源静音前先用 `pw-dump` 读取
+  每个 sink 的 `monitor.channel-volumes`：只有明确不跟随 sink 音量的 sink 才会
+  通过 `pactl set-sink-mute` 静音；其余 sink 保留本机播放并在 `fallback_reason`
+  记录原因。原状态与 sink 名写进恢复目录的 `linux-source-mute.json`（兼容旧的
+  单 sink 格式）。
+- 远控光标隐藏（`crates/oink-input/src/linux/cursor_hide.rs`）：X11 会话优先在
+  根窗口调用 XFixes `HideCursor`，隐藏属于该 X 连接，连接关闭（包括崩溃）时
+  自动恢复。Wayland 下读取当前主题的全部光标名，在
+  `~/.icons/oink-hidden/cursors` 生成同名全透明 Xcursor（24×24，热区 0,0），
+  用 `plasma-apply-cursortheme` 切换；该工具只扫描 `~/.icons`（不是 XDG data
+  目录），所以主题必须装在这里。两种会话都在 `set_mode(Remote { park })` 时
+  把指针停到 park。
